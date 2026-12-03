@@ -323,17 +323,17 @@ export function RevisionAssetCard({
       {/* Main Content Area (No inline links, no text walls, no Exam Traps) */}
       <div className="p-4 sm:p-5 space-y-4">
         {tableMode && tableContent && (
-          <div className="max-h-[70vh] overflow-auto rounded-xl border border-slate-200/80 relative">
-            <table className="w-full text-left border-collapse text-xs sm:text-[13px]">
+          <div className="max-h-[70vh] overflow-auto rounded-xl border border-slate-200/80 relative bg-white">
+            <table className="w-full text-left border-separate border-spacing-0 text-xs sm:text-[13px]">
               <thead>
-                <tr className="bg-slate-100 border-b border-slate-200">
+                <tr>
                   {(tableContent.columns || []).map((col, cIdx) => (
                     <th
                       key={cIdx}
                       className={`px-3 py-2.5 font-extrabold text-slate-800 uppercase tracking-wider text-[11px] border-b border-slate-200 ${
                         cIdx === 0
-                          ? 'bg-slate-200/95 sticky top-0 left-0 z-30 min-w-[150px] max-w-[220px]'
-                          : 'bg-slate-100 sticky top-0 z-20 min-w-[220px] sm:min-w-[250px] max-w-[340px]'
+                          ? 'bg-[#E2E8F0] sticky top-0 left-0 z-40 min-w-[150px] max-w-[220px] border-r border-slate-300/80'
+                          : 'bg-[#F1F5F9] sticky top-0 z-30 min-w-[220px] sm:min-w-[250px] max-w-[340px]'
                       }`}
                     >
                       {col}
@@ -341,9 +341,9 @@ export function RevisionAssetCard({
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody>
                 {(tableContent.rows || []).map((row, rIdx) => (
-                  <tr key={rIdx} className="hover:bg-slate-50/70 transition-colors">
+                  <tr key={rIdx} className="group/row">
                     {row.map((cell, cIdx) => {
                       const cellKey = `${rIdx}-${cIdx}`
                       const shouldBlur = blurRecall && cIdx > 0 && !revealedCells.has(cellKey)
@@ -351,10 +351,10 @@ export function RevisionAssetCard({
                         <td
                           key={cIdx}
                           onClick={() => cIdx > 0 && toggleRevealCell(cellKey)}
-                          className={`px-3 py-2 align-top leading-snug ${
+                          className={`px-3 py-2 align-top leading-snug border-b border-slate-100 ${
                             cIdx === 0
-                              ? 'font-bold text-slate-900 bg-slate-50 sticky left-0 z-10 min-w-[150px] max-w-[220px] border-r border-slate-200/70'
-                              : 'text-slate-700 font-medium min-w-[220px] sm:min-w-[250px] max-w-[340px]'
+                              ? 'font-bold text-slate-900 bg-[#F8FAFC] sticky left-0 z-20 min-w-[150px] max-w-[220px] border-r border-slate-200'
+                              : 'relative z-0 bg-white group-hover/row:bg-[#F8FAFC] text-slate-700 font-medium min-w-[220px] sm:min-w-[250px] max-w-[340px]'
                           } ${blurRecall && cIdx > 0 ? 'cursor-pointer select-none group' : ''}`}
                         >
                           <ExpandableCellContent text={cell} shouldBlur={shouldBlur} />
