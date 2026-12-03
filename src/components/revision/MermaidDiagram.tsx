@@ -21,6 +21,11 @@ export function sanitizeMermaidCode(raw: string): string {
   code = code.replace(/^```(?:mermaid)?\s*/i, '').replace(/\s*```$/i, '').trim()
   if (!code) return ''
 
+  // Convert escaped literal "\n" sequences into real newlines
+  code = code.replace(/\\n/g, '\n')
+  // Ensure header (e.g. "flowchart TD") is followed by a newline
+  code = code.replace(/^(flowchart\s+[A-Z]{2}|graph\s+[A-Z]{2})[ \t]+/i, '$1\n')
+
   code = code.replace(/([A-Za-z0-9_-]+)\[([^"\[\]{}]+)\]/g, (_m, id, label) => {
     const trimmed = label.trim()
     if (/^[(\[/\\]/.test(trimmed)) return `${id}[${label}]`
@@ -109,6 +114,7 @@ export function MermaidDiagram({ code }: { code: string }) {
         })
 
         const renderId = `mmd_${reactId}_${Date.now()}`
+        await mermaid.parse(cleaned)
         const result = await mermaid.render(renderId, cleaned)
         if (!cancelled) {
           const dims = parseSvgNaturalSize(result.svg)
