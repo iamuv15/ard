@@ -40,6 +40,34 @@ function isTableAsset(asset: RevisionAssetItem): asset is RevisionAssetItem & { 
   )
 }
 
+/**
+ * Renders **bold** or <b>...</b> segments as highlighted important callouts
+ * so high-priority terms & figures from bold source text stand out visually.
+ */
+function renderHighlightedText(text: string) {
+  if (!text) return text
+  const parts = text.split(/(\*\*[^*]+\*\*|<b>.*?<\/b>|<strong>.*?<\/strong>)/gi)
+  if (parts.length === 1) return text
+
+  return parts.map((part, idx) => {
+    const boldMatch =
+      part.match(/^\*\*(.+)\*\*$/) ||
+      part.match(/^<b>(.*?)<\/b>$/i) ||
+      part.match(/^<strong>(.*?)<\/strong>$/i)
+    if (boldMatch) {
+      return (
+        <mark
+          key={idx}
+          className="bg-amber-100/90 text-amber-950 font-extrabold px-1 py-0.5 rounded border-b-2 border-amber-400/80"
+        >
+          {boldMatch[1]}
+        </mark>
+      )
+    }
+    return <span key={idx}>{part}</span>
+  })
+}
+
 export function RevisionAssetCard({
   asset,
   chapterId,
@@ -250,7 +278,7 @@ export function RevisionAssetCard({
                                 : ''
                             }`}
                           >
-                            {cell}
+                            {renderHighlightedText(cell)}
                           </span>
                         </td>
                       )
@@ -272,12 +300,12 @@ export function RevisionAssetCard({
             {(tableContent?.keyTakeaway || flowContent?.keyTakeaway) && (
               <div className="flex items-start gap-2 font-bold text-emerald-900">
                 <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                <span>{tableContent?.keyTakeaway || flowContent?.keyTakeaway}</span>
+                <span>{renderHighlightedText(tableContent?.keyTakeaway || flowContent?.keyTakeaway || '')}</span>
               </div>
             )}
             {(tableContent?.notes || flowContent?.legend) && (
               <p className="text-slate-600 leading-relaxed pl-5">
-                {tableContent?.notes || flowContent?.legend}
+                {renderHighlightedText(tableContent?.notes || flowContent?.legend || '')}
               </p>
             )}
           </div>

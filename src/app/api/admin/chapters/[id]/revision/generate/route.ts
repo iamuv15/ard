@@ -63,6 +63,7 @@ export async function POST(
           extractedContent?: string
           approvedAdditions?: Array<{ title?: string; detail?: string }>
           adminTweaks?: string
+          images?: Array<{ imageBase64?: string; mimeType?: string }>
           imageBase64?: string
           mimeType?: string
         }
@@ -162,7 +163,8 @@ Rules:
 1. ZERO walls of text. Produce high-density, exam-accurate data strictly formatted as either a TABLE/COMPARISON/MATRIX or a Mermaid FLOWCHART.
 2. NEVER include any "Exam Trap", "Common Mistake", or "Alert" sections.
 3. Keep cells crisp (2-12 words where possible) so a student can use "Blur Answers" active recall mode cleanly (Column 0 = entity/parameter name; Columns 1+ = testable attributes/numbers/facts).
-4. If assetType is FLOWCHART:
+4. **CRITICAL — Highlight Important / Bold Facts**: Any terms, numbers, exceptions, or statements marked bold (\`**...**\`) in the approved content (or printed in bold/underlined/highlighted style in source photos) MUST remain wrapped in \`**...**\` inside table cells, \`keyTakeaway\`, and \`notes\` so students see them highlighted! Inside Mermaid node labels (\`["..."]\`), use HTML \`<b>...</b>\` tags instead of asterisks for those important items.
+5. If assetType is FLOWCHART:
    - Output valid Mermaid v11 syntax starting with "flowchart TD" or "flowchart LR".
    - Always quote every node label cleanly with double quotes, e.g. A["Soil Salinity (EC > 4 dS/m)"] -->|"Low Na+"| B["Saline Soil (pH < 8.5)"].
    - Use 6 to 16 clear nodes max; avoid raw unquoted parentheses inside [...].
@@ -212,19 +214,25 @@ ${topicHint ? `PREFERRED TOPIC: ${topicHint}\n` : ''}${photoSection}
 RELEVANT MCQs FROM OUR CHAPTER PORTAL (cross-verify numbers/classifications with these):
 ${mcqContext || 'No direct keyword matches sampled; use authoritative ICAR/NABARD ARD facts.'}`
 
-    const cleanImageBase64 =
-      hasApprovedPhoto && approvedPhoto?.imageBase64
-        ? String(approvedPhoto.imageBase64).replace(/^data:[^;]+;base64,/, '')
-        : ''
+    const rawPhotoList = hasApprovedPhoto
+      ? Array.isArray(approvedPhoto?.images) && approvedPhoto.images.length > 0
+        ? approvedPhoto.images
+        : approvedPhoto?.imageBase64
+        ? [{ imageBase64: approvedPhoto.imageBase64, mimeType: approvedPhoto.mimeType }]
+        : []
+      : []
 
     const contentParts: Array<Record<string, unknown>> = [{ text: fullPrompt }]
-    if (cleanImageBase64.length > 100) {
-      contentParts.push({
-        inlineData: {
-          mimeType: approvedPhoto?.mimeType || 'image/jpeg',
-          data: cleanImageBase64,
-        },
-      })
+    for (const img of rawPhotoList.slice(0, 8)) {
+      const cleaned = String(img?.imageBase64 || '').replace(/^data:[^;]+;base64,/, '')
+      if (cleaned.length > 100) {
+        contentParts.push({
+          inlineData: {
+            mimeType: img?.mimeType || 'image/jpeg',
+            data: cleaned,
+          },
+        })
+      }
     }
 
     const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'

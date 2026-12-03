@@ -72,7 +72,7 @@ async function compressImageFile(
       el.src = objectUrl
     })
 
-    const maxDim = 1600
+    const maxDim = 1350
     let width = img.naturalWidth || img.width
     let height = img.naturalHeight || img.height
     if (width > maxDim || height > maxDim) {
@@ -92,7 +92,7 @@ async function compressImageFile(
     if (!ctx) throw new Error('Canvas unavailable')
     ctx.drawImage(img, 0, 0, width, height)
 
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.85)
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.82)
     return { dataUrl, mimeType: 'image/jpeg' }
   } finally {
     URL.revokeObjectURL(objectUrl)
@@ -174,9 +174,10 @@ export function AdminRevisionStudio({
   const [generating, setGenerating] = useState(false)
   const [genError, setGenError] = useState<string | null>(null)
 
-  // Photo-to-Revision state
-  const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null)
-  const [photoMimeType, setPhotoMimeType] = useState<string>('image/jpeg')
+  // Photo-to-Revision state (supports multiple photos)
+  const [uploadedPhotos, setUploadedPhotos] = useState<
+    Array<{ id: string; dataUrl: string; mimeType: string; name: string }>
+  >([])
   const [photoFocus, setPhotoFocus] = useState<string>('')
   const [analyzingPhoto, setAnalyzingPhoto] = useState(false)
   const [photoAnalysis, setPhotoAnalysis] = useState<PhotoAnalysisResult | null>(null)
@@ -312,26 +313,61 @@ export function AdminRevisionStudio({
     }
   }
 
-  const handlePhotoFileSelected = async (file: File | null | undefined) => {
-    if (!file) return
-    if (!file.type.startsWith('image/')) {
-      setGenError('Please upload a valid image file (PNG, JPG, WebP).')
+  const handlePhotoFilesSelected = async (filesInput: FileList | File[] | null | undefined) => {
+    const files = filesInput ? Array.from(filesInput) : []
+    if (files.length === 0) return
+
+    const imageFiles = files.filter(f => f.type.startsWith('image/'))
+    if (imageFiles.length === 0) {
+      setGenError('Please upload valid image files (PNG, JPG, WebP).')
       return
     }
+
+    const remainingSlots = Math.max(0, 8 - uploadedPhotos.length)
+    if (remainingSlots === 0) {
+      setGenError('Maximum of 8 photos reached for a single analysis batch.')
+      return
+    }
+
     setGenError(null)
     setPhotoAnalysis(null)
     try {
-      const { dataUrl, mimeType } = await compressImageFile(file)
-      setPhotoPreviewUrl(dataUrl)
-      setPhotoMimeType(mimeType)
+      const processed = await Promise.all(
+        imageFiles.slice(0, remainingSlots).map(async (file, idx) => {
+          const { dataUrl, mimeType } = await compressImageFile(file)
+          return {
+            id: `${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 7)}`,
+            dataUrl,
+            mimeType,
+            name: file.name || `Photo ${uploadedPhotos.length + idx + 1}`,
+          }
+        })
+      )
+      setUploadedPhotos(prev => [...prev, ...processed])
     } catch {
-      setGenError('Could not read the selected photo.')
+      setGenError('Could not read one or more selected photos.')
     }
   }
 
+  const moveUploadedPhoto = (idx: number, dir: -1 | 1) => {
+    const target = idx + dir
+    if (target < 0 || target >= uploadedPhotos.length) return
+    setUploadedPhotos(prev => {
+      const next = [...prev]
+      const [moved] = next.splice(idx, 1)
+      next.splice(target, 0, moved)
+      return next
+    })
+  }
+
+  const removeUploadedPhoto = (id: string) => {
+    setUploadedPhotos(prev => prev.filter(p => p.id !== id))
+    setPhotoAnalysis(null)
+  }
+
   const handleAnalyzePhoto = async () => {
-    if (!photoPreviewUrl) {
-      setGenError('Please upload or paste a photo first.')
+    if (uploadedPhotos.length === 0) {
+      setGenError('Please upload or paste at least one photo first.')
       return
     }
     setAnalyzingPhoto(true)
@@ -342,15 +378,17 @@ export function AdminRevisionStudio({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          imageBase64: photoPreviewUrl,
-          mimeType: photoMimeType,
+          images: uploadedPhotos.map(p => ({
+            imageBase64: p.dataUrl,
+            mimeType: p.mimeType,
+          })),
           adminFocus: photoFocus.trim(),
           preferredFormat: genType,
         }),
       })
       const data = await res.json()
       if (!res.ok || !data.analysis) {
-        setGenError(data.error || 'Failed to analyze photo')
+        setGenError(data.error || 'Failed to analyze photos')
         return
       }
       const a = data.analysis as PhotoAnalysisResult
@@ -362,7 +400,7 @@ export function AdminRevisionStudio({
         setGenType(a.recommendedFormat)
       }
     } catch {
-      setGenError('Network error while analyzing photo')
+      setGenError('Network error while analyzing photos')
     } finally {
       setAnalyzingPhoto(false)
     }
@@ -401,8 +439,10 @@ export function AdminRevisionStudio({
             extractedContent: editedExtractedText.trim(),
             approvedAdditions,
             adminTweaks: adminPhotoTweaks.trim(),
-            imageBase64: photoPreviewUrl,
-            mimeType: photoMimeType,
+            images: uploadedPhotos.map(p => ({
+              imageBase64: p.dataUrl,
+              mimeType: p.mimeType,
+            })),
           },
         }),
       })
@@ -690,15 +730,16 @@ export function AdminRevisionStudio({
             if (builderMode !== 'PHOTO') return
             const items = e.clipboardData?.items
             if (!items) return
+            const pastedFiles: File[] = []
             for (const item of items) {
               if (item.type.startsWith('image/')) {
                 const file = item.getAsFile()
-                if (file) {
-                  e.preventDefault()
-                  handlePhotoFileSelected(file)
-                  break
-                }
+                if (file) pastedFiles.push(file)
               }
+            }
+            if (pastedFiles.length > 0) {
+              e.preventDefault()
+              handlePhotoFilesSelected(pastedFiles)
             }
           }}
         >
@@ -708,7 +749,7 @@ export function AdminRevisionStudio({
                 Create Table or Flowchart with AI
               </h2>
               <p className="text-xs text-slate-500">
-                Write a prompt OR upload a photo of textbook/handwritten notes for AI analysis &amp; value additions before structuring.
+                Write a prompt OR upload multiple photos of notes/tables for AI analysis, bold highlight extraction &amp; value additions.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -761,7 +802,7 @@ export function AdminRevisionStudio({
               }`}
             >
               <Camera className="w-3.5 h-3.5 text-indigo-600" />
-              <span>From Uploaded Photo (AI Review)</span>
+              <span>From Photos (AI Review)</span>
             </button>
           </div>
 
@@ -839,7 +880,7 @@ export function AdminRevisionStudio({
             </>
           ) : (
             <div className="space-y-4">
-              {/* Step 1: Upload / Drop / Paste Photo */}
+              {/* Step 1: Upload / Drop / Paste Multiple Photos */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
                 <div
                   onDragOver={e => {
@@ -847,44 +888,102 @@ export function AdminRevisionStudio({
                   }}
                   onDrop={e => {
                     e.preventDefault()
-                    const file = e.dataTransfer.files?.[0]
-                    handlePhotoFileSelected(file)
+                    handlePhotoFilesSelected(e.dataTransfer.files)
                   }}
                   className="md:col-span-2 rounded-2xl border-2 border-dashed border-slate-300 hover:border-indigo-400 bg-slate-50/60 p-4 transition-colors"
                 >
-                  {photoPreviewUrl ? (
+                  {uploadedPhotos.length > 0 ? (
                     <div className="space-y-3">
-                      <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-white max-h-64 flex items-center justify-center">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={photoPreviewUrl}
-                          alt="Uploaded study content"
-                          className="max-h-64 w-auto object-contain"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPhotoPreviewUrl(null)
-                            setPhotoAnalysis(null)
-                          }}
-                          className="absolute top-2 right-2 p-1.5 rounded-lg bg-slate-900/75 text-white hover:bg-rose-600 transition-colors cursor-pointer"
-                          title="Remove photo"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="font-extrabold text-slate-800">
+                          {uploadedPhotos.length} photo{uploadedPhotos.length > 1 ? 's' : ''} queued (up to 8)
+                        </span>
+                        <div className="flex items-center gap-3">
+                          {uploadedPhotos.length < 8 && (
+                            <label className="inline-flex items-center gap-1 font-bold text-indigo-600 hover:text-indigo-800 cursor-pointer">
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>Add More Photos</span>
+                              <input
+                                type="file"
+                                multiple
+                                accept="image/*"
+                                className="hidden"
+                                onChange={e => {
+                                  handlePhotoFilesSelected(e.target.files)
+                                  e.target.value = ''
+                                }}
+                              />
+                            </label>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setUploadedPhotos([])
+                              setPhotoAnalysis(null)
+                            }}
+                            className="font-bold text-rose-600 hover:underline cursor-pointer"
+                          >
+                            Clear All
+                          </button>
+                        </div>
                       </div>
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
-                        <span>Ready for AI inspection. You can also paste (Ctrl+V) a new screenshot anytime.</span>
-                        <label className="font-bold text-indigo-600 hover:text-indigo-800 cursor-pointer underline">
-                          Replace photo
-                          <input
-                            type="file"
-                            accept="image/*"
-                            className="hidden"
-                            onChange={e => handlePhotoFileSelected(e.target.files?.[0])}
-                          />
-                        </label>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                        {uploadedPhotos.map((photo, idx) => (
+                          <div
+                            key={photo.id}
+                            className="relative group rounded-xl overflow-hidden border border-slate-200 bg-white flex flex-col"
+                          >
+                            <div className="h-32 bg-slate-100 flex items-center justify-center overflow-hidden">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={photo.dataUrl}
+                                alt={photo.name}
+                                className="h-full w-full object-contain"
+                              />
+                            </div>
+                            <div className="px-2 py-1.5 flex items-center justify-between gap-1 bg-white border-t border-slate-100">
+                              <span className="text-[10px] font-extrabold text-slate-500 truncate">
+                                Page {idx + 1}
+                              </span>
+                              <div className="flex items-center gap-0.5 shrink-0">
+                                {idx > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => moveUploadedPhoto(idx, -1)}
+                                    className="px-1 text-[10px] font-bold text-slate-500 hover:text-slate-900 cursor-pointer"
+                                    title="Move earlier"
+                                  >
+                                    ←
+                                  </button>
+                                )}
+                                {idx < uploadedPhotos.length - 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => moveUploadedPhoto(idx, 1)}
+                                    className="px-1 text-[10px] font-bold text-slate-500 hover:text-slate-900 cursor-pointer"
+                                    title="Move later"
+                                  >
+                                    →
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => removeUploadedPhoto(photo.id)}
+                                  className="p-0.5 text-slate-400 hover:text-rose-600 cursor-pointer"
+                                  title="Remove photo"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
                       </div>
+
+                      <p className="text-[11px] text-slate-500">
+                        You can drop more images here or paste (Ctrl+V) screenshots to combine multi-page notes. Bold/highlighted parts in images are automatically detected and preserved!
+                      </p>
                     </div>
                   ) : (
                     <label className="flex flex-col items-center justify-center py-8 px-4 text-center cursor-pointer">
@@ -892,16 +991,20 @@ export function AdminRevisionStudio({
                         <Upload className="w-5 h-5" />
                       </div>
                       <span className="text-sm font-extrabold text-slate-800">
-                        Click to upload photo, drag &amp; drop, or Ctrl+V screenshot
+                        Click to upload multiple photos, drag &amp; drop, or Ctrl+V screenshots
                       </span>
                       <span className="text-xs text-slate-500 mt-1">
-                        Textbook pages, handwritten notes, charts, or diagrams (PNG, JPG, WebP)
+                        Select 1–8 textbook pages, handwritten notes, charts, or diagrams (PNG, JPG, WebP)
                       </span>
                       <input
                         type="file"
+                        multiple
                         accept="image/*"
                         className="hidden"
-                        onChange={e => handlePhotoFileSelected(e.target.files?.[0])}
+                        onChange={e => {
+                          handlePhotoFilesSelected(e.target.files)
+                          e.target.value = ''
+                        }}
                       />
                     </label>
                   )}
@@ -916,20 +1019,20 @@ export function AdminRevisionStudio({
                       rows={3}
                       value={photoFocus}
                       onChange={e => setPhotoFocus(e.target.value)}
-                      placeholder="e.g., Extract only numeric thresholds & Indian breed names..."
+                      placeholder="e.g., Extract numeric thresholds & keep highlighted points bold..."
                       className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
                     />
                   </div>
                   <button
                     type="button"
                     onClick={handleAnalyzePhoto}
-                    disabled={!photoPreviewUrl || analyzingPhoto}
+                    disabled={uploadedPhotos.length === 0 || analyzingPhoto}
                     className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
                   >
                     {analyzingPhoto ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Analyzing Photo...</span>
+                        <span>Analyzing {uploadedPhotos.length} Photo{uploadedPhotos.length > 1 ? 's' : ''}...</span>
                       </>
                     ) : (
                       <>
@@ -965,9 +1068,14 @@ export function AdminRevisionStudio({
 
                   {/* Extracted Content (Editable before structuring) */}
                   <div>
-                    <label className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-600 mb-1.5">
-                      1. Extracted Key Content (Edit or trim before structuring)
-                    </label>
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                      <label className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+                        1. Extracted Key Content (Edit or trim before structuring)
+                      </label>
+                      <span className="text-[11px] font-semibold text-amber-800 bg-amber-100/80 px-2 py-0.5 rounded">
+                        **bold text** = highlighted on final sheet
+                      </span>
+                    </div>
                     <textarea
                       rows={5}
                       value={editedExtractedText}
@@ -1223,12 +1331,12 @@ export function AdminRevisionStudio({
             {isDraftTable && draftTableContent && (
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
                       Table Cells Editor
                     </span>
                     <span className="text-[11px] font-medium text-slate-400">
-                      Drag grip handles to reorder rows &amp; columns
+                      Drag grip handles to reorder rows &amp; columns • Wrap critical values in <code className="bg-amber-100 text-amber-900 px-1 rounded">**bold**</code> to highlight
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
