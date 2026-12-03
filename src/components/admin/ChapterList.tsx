@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Trash2, Edit, Loader2, Save, X, ChevronDown, ChevronRight, FileQuestion, Combine, Check, GripVertical, Brain, Headphones } from 'lucide-react'
+import { Trash2, Edit, Loader2, Save, X, ChevronDown, ChevronRight, FileQuestion, Combine, Check, GripVertical, Brain, Headphones, Table2 } from 'lucide-react'
 import Link from 'next/link'
 import { EnrichQuizButton } from './EnrichQuizButton'
 import { RetagQuizButton } from './RetagQuizButton'
@@ -310,6 +310,15 @@ export function ChapterList({ initialChapters }: { initialChapters: Chapter[] })
                 >
                   <Brain className="w-3.5 h-3.5" />
                   <span>Mind Map</span>
+                </Link>
+
+                <Link
+                  href={`/admin/chapter/${chapter.id}/revision`}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 font-bold text-xs border border-indigo-200 dark:border-indigo-800 transition-colors"
+                  title="AI Quick Revision Studio (Tables & Flowcharts)"
+                >
+                  <Table2 className="w-3.5 h-3.5" />
+                  <span>Revision</span>
                 </Link>
 
                 <Link

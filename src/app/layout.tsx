@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ClientFetchInterceptor } from "@/components/ClientFetchInterceptor";
+import { GlobalConceptSearch } from "@/components/concepts/GlobalConceptSearch";
+import { SelectionSearchTooltip } from "@/components/concepts/SelectionSearchTooltip";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -27,6 +29,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         <ClientFetchInterceptor />
         {children}
+        <GlobalConceptSearch />
+        <SelectionSearchTooltip />
       </body>
     </html>
   );

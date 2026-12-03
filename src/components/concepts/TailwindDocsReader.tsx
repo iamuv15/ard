@@ -798,7 +798,7 @@ export function TailwindDocsReader({
           </button>
 
           <Link
-            href={`/chapter/${chapterId}`}
+            href={`/?chapterId=${chapterId}`}
             className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -823,7 +823,7 @@ export function TailwindDocsReader({
           </span>
 
           <Link
-            href={`/chapter/${chapterId}`}
+            href={`/?chapterId=${chapterId}`}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition-all shadow-xs"
           >
             <FileQuestion className="w-3.5 h-3.5" />

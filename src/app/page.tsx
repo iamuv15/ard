@@ -5,8 +5,16 @@ import PublicLandingPage from '@/components/PublicLandingPage'
 
 export const dynamic = 'force-dynamic'
 
-export default async function Home() {
+export default async function Home(props: {
+  searchParams?: Promise<{ chapterId?: string }>
+}) {
   const session = await getUserSession()
+  const resolvedSearchParams = props.searchParams ? await props.searchParams : {}
+  const initialChapterIdRaw = resolvedSearchParams?.chapterId
+    ? parseInt(resolvedSearchParams.chapterId, 10)
+    : undefined
+  const initialChapterId =
+    initialChapterIdRaw && !isNaN(initialChapterIdRaw) ? initialChapterIdRaw : undefined
 
   const user = session ? await prisma.user.findUnique({ where: { id: session.id } }) : null
   const cohort = user?.cohort || 'BETA'
@@ -80,6 +88,7 @@ export default async function Home() {
   return (
     <CourseDashboard 
       chapters={chapters} 
+      initialChapterId={initialChapterId}
       mistakeCount={mistakeCount} 
       bookmarkCount={bookmarkCount} 
       chapterMistakesCount={chapterMistakesCount}

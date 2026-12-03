@@ -21,6 +21,7 @@ model Chapter {
   mindMap     ChapterMindMap?
   audioTracks ChapterAudioTrack[]
   attemptLogs QuestionAttemptLog[]
+  revisionAssets ChapterRevisionAsset[]
   createdAt   DateTime            @default(now())
 }
 
@@ -98,6 +99,7 @@ model ChapterConcept {
   content      String
   examTraps    String?
   relatedTerms String[]   @default([])
+  aliases      String[]   @default([])
   imageUrl     String?
   thumbnailUrl String?
   imageCaption String?
@@ -302,4 +304,23 @@ model DailyRetentionQuestion {
 
   @@unique([dailyQuizId, orderIndex])
   @@index([dailyQuizId])
+}
+
+model ChapterRevisionAsset {
+  id          Int      @id @default(autoincrement())
+  chapterId   Int
+  chapter     Chapter  @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  topic       String
+  assetType   String   @default("TABLE") // "TABLE", "COMPARISON", "FLOWCHART", "MATRIX"
+  title       String
+  subtitle    String?
+  payloadJson Json
+  keywords    String[] @default([])
+  order       Int      @default(0)
+  isPublished Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([chapterId, topic])
+  @@index([chapterId, isPublished])
 }

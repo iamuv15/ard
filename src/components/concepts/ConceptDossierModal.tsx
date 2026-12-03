@@ -15,10 +15,13 @@ import {
   ImageIcon,
   CheckCircle2,
   AlertCircle,
-  RotateCcw
+  RotateCcw,
+  Headphones
 } from 'lucide-react'
 import { FormattedExplanation } from '@/components/FormattedExplanation'
 import { sanitizeQuestionText } from '@/lib/sanitizeQuestion'
+import { ConceptAudioPlayer } from '@/components/concepts/ConceptAudioPlayer'
+import type { AudioTrack } from '@/lib/audioRegistry'
 
 export interface ConceptDetail {
   id: number
@@ -63,6 +66,7 @@ export function ConceptDossierModal({
   onSelectRelatedTerm
 }: ConceptDossierModalProps) {
   const [concept, setConcept] = useState<ConceptDetail | null>(null)
+  const [resolvedAudioTrack, setResolvedAudioTrack] = useState<AudioTrack | null>(null)
   const [loading, setLoading] = useState(false)
   const [activeTab, setActiveTab] = useState<'notes' | 'mcqs'>('notes')
   const [userAnswers, setUserAnswers] = useState<Record<number, string>>({})
@@ -94,12 +98,14 @@ export function ConceptDossierModal({
     let cancelled = false
     setLoading(true)
     setUserAnswers({})
-    const url = `/api/concepts/${encodeURIComponent(slug)}${chapterId ? `?chapterId=${chapterId}` : ''}`
+    setResolvedAudioTrack(null)
+    const url = `/ard/api/concepts/${encodeURIComponent(slug)}${chapterId ? `?chapterId=${chapterId}` : ''}`
     fetch(url)
       .then(res => res.json())
       .then(data => {
         if (!cancelled && data.concept) {
           setConcept(data.concept)
+          setResolvedAudioTrack(data.resolvedAudioTrack || null)
         }
       })
       .catch(err => console.error('Failed to load concept detail', err))
@@ -249,6 +255,20 @@ export function ConceptDossierModal({
                 </p>
               </div>
 
+              {/* Linked Audio Masterclass (exclusively inside keyword lookup popup) */}
+              {resolvedAudioTrack && (
+                <div className="rounded-2xl border border-indigo-200/80 bg-indigo-50/40 p-3 space-y-2">
+                  <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-indigo-700 px-1">
+                    <Headphones className="w-3.5 h-3.5" />
+                    <span>Related Audio Masterclass</span>
+                  </div>
+                  <ConceptAudioPlayer
+                    track={resolvedAudioTrack}
+                    currentKeyword={concept.term}
+                  />
+                </div>
+              )}
+
               {/* Visual Media & Field Demo Section */}
               {(concept.imageUrl || concept.videoUrl) && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -346,19 +366,6 @@ export function ConceptDossierModal({
               <div className="prose prose-slate dark:prose-invert max-w-none">
                 <FormattedExplanation text={concept.content} />
               </div>
-
-              {/* Exam Traps Callout */}
-              {concept.examTraps && (
-                <div className="p-4.5 rounded-2xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 text-amber-900 dark:text-amber-200">
-                  <div className="flex items-center gap-2 mb-2 font-bold text-amber-800 dark:text-amber-400">
-                    <AlertTriangle className="w-5 h-5 flex-shrink-0" />
-                    <span>Examiner Trap & High-Probability Rules</span>
-                  </div>
-                  <div className="text-sm leading-relaxed text-amber-950 dark:text-amber-100">
-                    <FormattedExplanation text={concept.examTraps} />
-                  </div>
-                </div>
-              )}
 
               {/* Related Adjacent Terms */}
               {concept.relatedTerms && concept.relatedTerms.length > 0 && (

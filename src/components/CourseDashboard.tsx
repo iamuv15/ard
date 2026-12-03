@@ -26,6 +26,7 @@ import {
   RotateCcw
 } from 'lucide-react'
 import LogOutButton from '@/components/LogOutButton'
+import { triggerGlobalSearch } from '@/components/concepts/GlobalConceptSearch'
 
 type Quiz = {
   id: number
@@ -44,6 +45,7 @@ type Chapter = {
 
 type CourseDashboardProps = {
   chapters: Chapter[]
+  initialChapterId?: number
   mistakeCount: number
   bookmarkCount?: number
   chapterMistakesCount?: Record<number, number>
@@ -543,6 +545,7 @@ const TOPIC_METADATA: Record<string, { desc: string; easyDesc: string; medDesc: 
 
 export default function CourseDashboard({ 
   chapters, 
+  initialChapterId,
   mistakeCount, 
   bookmarkCount = 0, 
   chapterMistakesCount = {},
@@ -559,8 +562,9 @@ export default function CourseDashboard({
     setIsWeekendIst(wd === 'Sat' || wd === 'Sun')
   }, [])
 
-  // Default to Chapter 16 (Soil) if present, or first available chapter
-  const defaultChapter = chapters.find(c => c.name.toLowerCase().includes('soil')) || chapters[0]
+  // Honor ?chapterId= if valid, else default to Soil or first available chapter
+  const requestedChapter = initialChapterId ? chapters.find(c => c.id === initialChapterId) : undefined
+  const defaultChapter = requestedChapter || chapters.find(c => c.name.toLowerCase().includes('soil')) || chapters[0]
   const [activeChapterId, setActiveChapterId] = useState<number>(defaultChapter?.id || chapters[0]?.id || 1)
   const activeChapter = chapters.find(c => c.id === activeChapterId) || defaultChapter || chapters[0]
 
@@ -881,7 +885,19 @@ export default function CourseDashboard({
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <button
+              type="button"
+              onClick={() => triggerGlobalSearch('')}
+              className="flex items-center gap-1.5 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200/80 border border-slate-200 px-3 py-1.5 rounded-lg transition-colors shadow-2xs"
+              title="Search Keywords & Abbreviations (Ctrl+K)"
+            >
+              <Search className="w-3.5 h-3.5 text-slate-500" />
+              <span className="hidden md:inline">Search</span>
+              <kbd className="hidden lg:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-white border border-slate-200 rounded text-slate-500">
+                Ctrl K
+              </kbd>
+            </button>
             <Link
               href="/daily-quiz"
               className="flex items-center gap-1.5 text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-3 py-1.5 rounded-lg hover:bg-indigo-100 transition-colors shadow-2xs"
@@ -940,18 +956,13 @@ export default function CourseDashboard({
                   </p>
                 </div>
 
-                {/* Direct Link to Chapter Theory Docs */}
+                {/* Direct Link to Visual Quick Revision Hub (Tables & Flowcharts) */}
                 <Link
-                  href={`/chapter/${activeChapter.id}/concepts`}
+                  href={`/chapter/${activeChapter.id}/revision`}
                   className="inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm shadow-lg shadow-emerald-950/40 border border-emerald-400/30 transition-all hover:scale-[1.02] shrink-0"
                 >
                   <BookOpen className="w-4 h-4" />
-                  <span>
-                    {activeChapter._count?.concepts 
-                      ? `Read ${activeChapter._count.concepts} Concepts & Notes →` 
-                      : 'Read Chapter Theory & Notes →'
-                    }
-                  </span>
+                  <span>Quick Revision: Tables &amp; Flowcharts →</span>
                 </Link>
               </div>
             </div>
