@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
-import { Search } from 'lucide-react'
+import { Search, ExternalLink } from 'lucide-react'
 import { triggerGlobalSearch } from '@/components/concepts/GlobalConceptSearch'
 
 export function SelectionSearchTooltip() {
@@ -68,26 +68,54 @@ export function SelectionSearchTooltip() {
   if (!coords || !selectedText) return null
 
   return (
-    <button
-      type="button"
-      onMouseDown={(e) => {
-        e.preventDefault()
-        e.stopPropagation()
-        const term = selectedText
-        window.getSelection()?.removeAllRanges()
-        setCoords(null)
-        triggerGlobalSearch(term)
-      }}
+    <div
       style={{
         position: 'fixed',
         top: `${coords.top}px`,
         left: `${coords.left}px`,
         transform: 'translateX(-50%)',
       }}
-      className="z-50 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900 hover:bg-indigo-700 text-white text-xs font-bold shadow-xl border border-slate-700 transition-colors cursor-pointer animate-in fade-in zoom-in-95 duration-100"
+      className="z-50 inline-flex items-center rounded-full bg-slate-900 text-white text-xs font-bold shadow-xl border border-slate-700 overflow-hidden animate-in fade-in zoom-in-95 duration-100"
     >
-      <Search className="w-3.5 h-3.5 text-indigo-300" />
-      <span className="max-w-[160px] truncate">Search &ldquo;{selectedText}&rdquo;</span>
-    </button>
+      <button
+        type="button"
+        onMouseDown={(e) => {
+          e.preventDefault()
+          e.stopPropagation()
+          const term = selectedText
+          window.getSelection()?.removeAllRanges()
+          setCoords(null)
+          triggerGlobalSearch(term)
+        }}
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 hover:bg-indigo-700 transition-colors cursor-pointer"
+        title="Search in ARDShala keyword bank"
+      >
+        <Search className="w-3.5 h-3.5 text-indigo-300" />
+        <span className="max-w-[130px] truncate">App: &ldquo;{selectedText}&rdquo;</span>
+      </button>
+
+      <div className="w-px h-4 bg-slate-700" />
+
+      <button
+        type="button"
+        onMouseDown={(e) => {
+          e.preventDefault()
+          e.stopPropagation()
+          const term = selectedText
+          window.getSelection()?.removeAllRanges()
+          setCoords(null)
+          window.open(
+            `https://www.google.com/search?q=${encodeURIComponent(`${term} agriculture`)}`,
+            '_blank',
+            'noopener,noreferrer'
+          )
+        }}
+        className="inline-flex items-center gap-1 px-2.5 py-1.5 hover:bg-emerald-700 text-emerald-300 hover:text-white transition-colors cursor-pointer"
+        title="Search on Google in a new tab"
+      >
+        <span>Google</span>
+        <ExternalLink className="w-3 h-3" />
+      </button>
+    </div>
   )
 }

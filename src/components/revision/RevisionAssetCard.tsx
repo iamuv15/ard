@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Eye, EyeOff, Zap, Loader2, GitBranch, Table2, Sparkles, AlertCircle } from 'lucide-react'
 import { MermaidDiagram } from './MermaidDiagram'
@@ -66,6 +66,59 @@ function renderHighlightedText(text: string) {
     }
     return <span key={idx}>{part}</span>
   })
+}
+
+function ExpandableCellContent({
+  text,
+  shouldBlur,
+}: {
+  text: string
+  shouldBlur: boolean
+}) {
+  const [expanded, setExpanded] = useState(false)
+  const [isOverflowing, setIsOverflowing] = useState(false)
+  const contentRef = useRef<HTMLSpanElement>(null)
+
+  useEffect(() => {
+    const el = contentRef.current
+    if (!el || expanded) return
+    const check = () => {
+      setIsOverflowing(el.scrollHeight > el.clientHeight + 2)
+    }
+    check()
+    const observer = new ResizeObserver(check)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [text, expanded])
+
+  return (
+    <div className="space-y-1">
+      <span
+        ref={contentRef}
+        className={`block transition-all duration-150 ${
+          expanded ? '' : 'line-clamp-3'
+        } ${
+          shouldBlur
+            ? 'blur-[6px] opacity-60 group-hover:blur-none group-hover:opacity-100 bg-slate-200/70 rounded px-1'
+            : ''
+        }`}
+      >
+        {renderHighlightedText(text)}
+      </span>
+      {!shouldBlur && (isOverflowing || expanded) && (
+        <button
+          type="button"
+          onClick={e => {
+            e.stopPropagation()
+            setExpanded(prev => !prev)
+          }}
+          className="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 hover:underline cursor-pointer"
+        >
+          {expanded ? 'Show less' : 'Show more'}
+        </button>
+      )}
+    </div>
+  )
 }
 
 export function RevisionAssetCard({
@@ -257,15 +310,17 @@ export function RevisionAssetCard({
       {/* Main Content Area (No inline links, no text walls, no Exam Traps) */}
       <div className="p-4 sm:p-5 space-y-4">
         {tableMode && tableContent && (
-          <div className="overflow-x-auto rounded-xl border border-slate-200/80">
-            <table className="w-full text-left border-collapse text-xs sm:text-sm">
+          <div className="max-h-[70vh] overflow-auto rounded-xl border border-slate-200/80 relative">
+            <table className="w-full text-left border-collapse text-xs sm:text-[13px]">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200">
+                <tr className="bg-slate-100 border-b border-slate-200">
                   {(tableContent.columns || []).map((col, cIdx) => (
                     <th
                       key={cIdx}
-                      className={`px-3.5 py-2.5 font-extrabold text-slate-800 uppercase tracking-wider text-[11px] ${
-                        cIdx === 0 ? 'bg-slate-100/70 sticky left-0 z-10' : ''
+                      className={`px-3 py-2.5 font-extrabold text-slate-800 uppercase tracking-wider text-[11px] border-b border-slate-200 ${
+                        cIdx === 0
+                          ? 'bg-slate-200/95 sticky top-0 left-0 z-30 min-w-[150px] max-w-[220px]'
+                          : 'bg-slate-100 sticky top-0 z-20 min-w-[220px] sm:min-w-[250px] max-w-[340px]'
                       }`}
                     >
                       {col}
@@ -283,21 +338,13 @@ export function RevisionAssetCard({
                         <td
                           key={cIdx}
                           onClick={() => cIdx > 0 && toggleRevealCell(cellKey)}
-                          className={`px-3.5 py-2.5 align-top leading-relaxed ${
+                          className={`px-3 py-2 align-top leading-snug ${
                             cIdx === 0
-                              ? 'font-bold text-slate-900 bg-slate-50/50 sticky left-0 z-10 min-w-[140px]'
-                              : 'text-slate-700 font-medium'
+                              ? 'font-bold text-slate-900 bg-slate-50 sticky left-0 z-10 min-w-[150px] max-w-[220px] border-r border-slate-200/70'
+                              : 'text-slate-700 font-medium min-w-[220px] sm:min-w-[250px] max-w-[340px]'
                           } ${blurRecall && cIdx > 0 ? 'cursor-pointer select-none group' : ''}`}
                         >
-                          <span
-                            className={`inline-block transition-all duration-150 ${
-                              shouldBlur
-                                ? 'blur-[6px] opacity-60 group-hover:blur-none group-hover:opacity-100 bg-slate-200/70 rounded px-1'
-                                : ''
-                            }`}
-                          >
-                            {renderHighlightedText(cell)}
-                          </span>
+                          <ExpandableCellContent text={cell} shouldBlur={shouldBlur} />
                         </td>
                       )
                     })}
