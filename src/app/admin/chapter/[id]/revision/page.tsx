@@ -2,6 +2,7 @@ import { notFound, redirect } from 'next/navigation'
 import { cookies } from 'next/headers'
 import prisma from '@/lib/prisma'
 import { AdminRevisionStudio } from '@/components/admin/AdminRevisionStudio'
+import { getChapterLedgerStatus } from '@/lib/chapterQuizMiner'
 import type { RevisionAssetItem } from '@/components/revision/RevisionAssetCard'
 
 export const dynamic = 'force-dynamic'
@@ -82,11 +83,24 @@ export default async function AdminChapterRevisionPage(props: {
     isPublished: a.isPublished,
   }))
 
+  const ledgerStatus = await getChapterLedgerStatus(chapterId)
+
   return (
     <AdminRevisionStudio
       chapter={{ id: chapter.id, name: chapter.name, emoji: getChapterEmoji(chapter.name) }}
       topics={topics}
       initialAssets={initialAssets}
+      initialLedgerStatus={
+        ledgerStatus
+          ? {
+              questionCount: ledgerStatus.questionCount,
+              currentQuestionCount: ledgerStatus.currentQuestionCount,
+              totalFacts: ledgerStatus.totalFacts,
+              syncedAt: ledgerStatus.syncedAt,
+              stale: ledgerStatus.stale,
+            }
+          : undefined
+      }
     />
   )
 }

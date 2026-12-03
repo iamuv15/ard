@@ -27,6 +27,13 @@ import {
   Upload,
   CheckSquare,
   Square,
+  Database,
+  RefreshCw,
+  Wand2,
+  RotateCcw,
+  Lock,
+  Unlock,
+  BarChart3,
 } from 'lucide-react'
 import {
   RevisionAssetCard,
@@ -99,6 +106,21 @@ async function compressImageFile(
   }
 }
 
+type LedgerStatusInfo = {
+  questionCount: number
+  currentQuestionCount: number
+  totalFacts: number
+  syncedAt: string | null
+  stale: boolean
+}
+
+type AuditGapResult = {
+  coverageSummary: string
+  missingColumns: Array<{ id: string; columnName: string; reason: string; questionCount?: number }>
+  missingRows: Array<{ id: string; rowLabel: string; reason: string; questionCount?: number }>
+  missingFacts: Array<{ id: string; title: string; detail: string; questionCount?: number }>
+}
+
 type DraftAsset = {
   id?: number
   topic: string
@@ -151,13 +173,34 @@ export function AdminRevisionStudio({
   chapter,
   topics,
   initialAssets,
+  initialLedgerStatus,
 }: {
   chapter: { id: number; name: string; emoji: string }
   topics: string[]
   initialAssets: RevisionAssetItem[]
+  initialLedgerStatus?: LedgerStatusInfo
 }) {
   const defaultTopic = topics[0] || chapter.name
   const [assets, setAssets] = useState<RevisionAssetItem[]>(initialAssets)
+
+  // Deep Chapter Quiz Knowledge Ledger state
+  const [ledgerStatus, setLedgerStatus] = useState<LedgerStatusInfo>(
+    initialLedgerStatus || {
+      questionCount: 0,
+      currentQuestionCount: 0,
+      totalFacts: 0,
+      syncedAt: null,
+      stale: true,
+    }
+  )
+  const [deepScanning, setDeepScanning] = useState(false)
+  const [scanProgress, setScanProgress] = useState<{
+    completedChunks: number
+    totalChunks: number
+    processedQuestions: number
+    totalQuestions: number
+  } | null>(null)
+  const [scanError, setScanError] = useState<string | null>(null)
 
   // Recommender state
   const [recommending, setRecommending] = useState(false)
@@ -187,12 +230,25 @@ export function AdminRevisionStudio({
 
   // Draft Editor state
   const [draft, setDraft] = useState<DraftAsset | null>(null)
+  const [previousDraft, setPreviousDraft] = useState<DraftAsset | null>(null)
   const [saving, setSaving] = useState(false)
   const [saveMessage, setSaveMessage] = useState<string | null>(null)
   const [dragColIdx, setDragColIdx] = useState<number | null>(null)
   const [dropColIdx, setDropColIdx] = useState<number | null>(null)
   const [dragRowIdx, setDragRowIdx] = useState<number | null>(null)
   const [dropRowIdx, setDropRowIdx] = useState<number | null>(null)
+
+  // Surgical Refiner & Quiz Auditor state
+  const [refineInstruction, setRefineInstruction] = useState('')
+  const [lockStructure, setLockStructure] = useState(true)
+  const [refining, setRefining] = useState(false)
+  const [refineSummary, setRefineSummary] = useState<string | null>(null)
+  const [refineError, setRefineError] = useState<string | null>(null)
+  const [auditing, setAuditing] = useState(false)
+  const [auditResult, setAuditResult] = useState<AuditGapResult | null>(null)
+  const [selectedAuditColIds, setSelectedAuditColIds] = useState<Set<string>>(() => new Set())
+  const [selectedAuditRowIds, setSelectedAuditRowIds] = useState<Set<string>>(() => new Set())
+  const [selectedAuditFactIds, setSelectedAuditFactIds] = useState<Set<string>>(() => new Set())
 
   const reorderTableColumn = (fromIdx: number, toIdx: number) => {
     if (!draft || draft.assetType === 'FLOWCHART' || fromIdx === toIdx) return
@@ -254,6 +310,7 @@ export function AdminRevisionStudio({
       setGapSummary(data.chapterGapSummary || null)
       setWebGrounded(Boolean(data.webGrounded))
       setRecommendations(Array.isArray(data.recommendations) ? data.recommendations : [])
+      refreshLedgerStatus()
     } catch {
       setRecommendError('Network error while running Exam-Gap Recommender')
     } finally {
@@ -306,6 +363,11 @@ export function AdminRevisionStudio({
         sourcePrompt: usePrompt,
         aiGenerated: true,
       })
+      setPreviousDraft(null)
+      setAuditResult(null)
+      setRefineSummary(null)
+      setRefineError(null)
+      refreshLedgerStatus()
     } catch {
       setGenError('Network error during AI generation')
     } finally {
@@ -399,6 +461,7 @@ export function AdminRevisionStudio({
       if (['TABLE', 'COMPARISON', 'MATRIX', 'FLOWCHART'].includes(a.recommendedFormat)) {
         setGenType(a.recommendedFormat)
       }
+      refreshLedgerStatus()
     } catch {
       setGenError('Network error while analyzing photos')
     } finally {
@@ -472,11 +535,224 @@ export function AdminRevisionStudio({
         sourcePrompt: `Photo: ${photoAnalysis.extractedTitle}`,
         aiGenerated: true,
       })
+      refreshLedgerStatus()
     } catch {
       setGenError('Network error while structuring photo content')
     } finally {
       setGenerating(false)
     }
+  }
+
+  const refreshLedgerStatus = async () => {
+    try {
+      const res = await fetch(`/ard/api/admin/chapters/${chapter.id}/revision/deep-scan`)
+      if (res.ok) {
+        const data = await res.json()
+        setLedgerStatus({
+          questionCount: data.questionCount ?? 0,
+          currentQuestionCount: data.currentQuestionCount ?? 0,
+          totalFacts: data.totalFacts ?? 0,
+          syncedAt: data.syncedAt ?? null,
+          stale: Boolean(data.stale),
+        })
+      }
+    } catch {
+      // ignore background status refresh failures
+    }
+  }
+
+  const handleDeepScan = async (forceRefresh = true) => {
+    if (deepScanning) return
+    setDeepScanning(true)
+    setScanError(null)
+    setScanProgress(null)
+
+    try {
+      const res = await fetch(`/ard/api/admin/chapters/${chapter.id}/revision/deep-scan`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ forceRefresh }),
+      })
+
+      if (!res.ok || !res.body) {
+        setScanError('Deep quiz scan failed to start.')
+        return
+      }
+
+      const reader = res.body.getReader()
+      const decoder = new TextDecoder()
+      let buffer = ''
+
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+        buffer += decoder.decode(value, { stream: true })
+        const lines = buffer.split('\n')
+        buffer = lines.pop() || ''
+
+        for (const line of lines) {
+          const trimmed = line.trim()
+          if (!trimmed) continue
+          try {
+            const evt = JSON.parse(trimmed)
+            if (evt.type === 'progress') {
+              setScanProgress({
+                completedChunks: evt.completedChunks ?? 0,
+                totalChunks: evt.totalChunks ?? 1,
+                processedQuestions: evt.processedQuestions ?? 0,
+                totalQuestions: evt.totalQuestions ?? 0,
+              })
+            } else if (evt.type === 'done' && evt.ledger) {
+              setLedgerStatus({
+                questionCount: evt.ledger.questionCount ?? 0,
+                currentQuestionCount: evt.ledger.currentQuestionCount ?? 0,
+                totalFacts: evt.ledger.totalFacts ?? 0,
+                syncedAt: evt.ledger.syncedAt ?? null,
+                stale: Boolean(evt.ledger.stale),
+              })
+            } else if (evt.type === 'error') {
+              setScanError(evt.error || 'Deep scan encountered an error')
+            }
+          } catch {
+            // ignore partial JSON line
+          }
+        }
+      }
+    } catch {
+      setScanError('Network error while scanning chapter quizzes.')
+    } finally {
+      setDeepScanning(false)
+    }
+  }
+
+  const buildDraftPayloadForApi = (d: DraftAsset) => ({
+    title: d.title,
+    subtitle: d.subtitle,
+    topic: d.topic,
+    assetType: d.assetType,
+    keywords: d.keywordsText
+      .split(',')
+      .map(k => k.trim())
+      .filter(Boolean),
+    content: d.content,
+  })
+
+  const runSurgicalRefine = async (
+    mode: 'INSTRUCTION' | 'ENRICH_SYNONYMS' | 'FILL_BLANKS' | 'APPLY_AUDIT_ITEMS'
+  ) => {
+    if (!draft) return
+    if (mode === 'INSTRUCTION' && refineInstruction.trim().length < 2) {
+      setRefineError('Type what you want to add or fix first.')
+      return
+    }
+
+    setRefining(true)
+    setRefineError(null)
+    setRefineSummary(null)
+
+    try {
+      const auditAdditions =
+        mode === 'APPLY_AUDIT_ITEMS' && auditResult
+          ? {
+              columns: (auditResult.missingColumns || []).filter(c =>
+                selectedAuditColIds.has(c.id)
+              ),
+              rows: (auditResult.missingRows || []).filter(r =>
+                selectedAuditRowIds.has(r.id)
+              ),
+              facts: (auditResult.missingFacts || []).filter(f =>
+                selectedAuditFactIds.has(f.id)
+              ),
+            }
+          : undefined
+
+      const res = await fetch(`/ard/api/admin/chapters/${chapter.id}/revision/refine`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode,
+          draft: buildDraftPayloadForApi(draft),
+          instruction: refineInstruction.trim(),
+          lockStructure,
+          auditAdditions,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok || !data.draft) {
+        setRefineError(data.error || 'AI refinement failed')
+        return
+      }
+
+      setPreviousDraft(JSON.parse(JSON.stringify(draft)))
+      const updated = data.draft
+      const assetType = (['TABLE', 'COMPARISON', 'MATRIX', 'FLOWCHART'].includes(
+        String(updated.assetType || '').toUpperCase()
+      )
+        ? String(updated.assetType).toUpperCase()
+        : draft.assetType) as DraftAsset['assetType']
+
+      setDraft({
+        ...draft,
+        title: String(updated.title || draft.title),
+        subtitle: String(updated.subtitle ?? draft.subtitle),
+        topic: String(updated.topic || draft.topic),
+        assetType,
+        keywordsText: Array.isArray(updated.keywords)
+          ? updated.keywords.join(', ')
+          : draft.keywordsText,
+        content: updated.content || draft.content,
+      })
+
+      setRefineSummary(data.changeSummary || 'Draft updated cleanly.')
+      if (mode === 'INSTRUCTION') setRefineInstruction('')
+      if (mode === 'APPLY_AUDIT_ITEMS') setAuditResult(null)
+      refreshLedgerStatus()
+    } catch {
+      setRefineError('Network error during surgical refinement')
+    } finally {
+      setRefining(false)
+    }
+  }
+
+  const handleAuditGaps = async () => {
+    if (!draft) return
+    setAuditing(true)
+    setRefineError(null)
+    setRefineSummary(null)
+    try {
+      const res = await fetch(`/ard/api/admin/chapters/${chapter.id}/revision/refine`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'AUDIT_GAPS',
+          draft: buildDraftPayloadForApi(draft),
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok || !data.audit) {
+        setRefineError(data.error || 'Quiz audit failed')
+        return
+      }
+
+      const audit = data.audit as AuditGapResult
+      setAuditResult(audit)
+      setSelectedAuditColIds(new Set((audit.missingColumns || []).map(c => c.id)))
+      setSelectedAuditRowIds(new Set((audit.missingRows || []).map(r => r.id)))
+      setSelectedAuditFactIds(new Set((audit.missingFacts || []).map(f => f.id)))
+      refreshLedgerStatus()
+    } catch {
+      setRefineError('Network error during quiz bank audit')
+    } finally {
+      setAuditing(false)
+    }
+  }
+
+  const handleUndoRefine = () => {
+    if (!previousDraft) return
+    setDraft(previousDraft)
+    setPreviousDraft(null)
+    setRefineSummary('Reverted last AI edit.')
+    setRefineError(null)
   }
 
   const handleSaveDraft = async (publish: boolean) => {
@@ -587,6 +863,9 @@ export function AdminRevisionStudio({
   const isDraftTable = draft && draft.assetType !== 'FLOWCHART'
   const draftTableContent = isDraftTable ? (draft.content as TableRevisionContent) : null
   const draftFlowContent = draft && !isDraftTable ? (draft.content as FlowchartRevisionContent) : null
+  const hasBlankCells = Boolean(
+    draftTableContent?.rows?.some(r => r.some(cell => String(cell ?? '').trim() === ''))
+  )
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 pb-16">
@@ -606,7 +885,7 @@ export function AdminRevisionStudio({
               {chapter.name} — AI Revision Studio
             </h1>
             <p className="text-[11px] font-semibold text-slate-500">
-              {assets.length} revision sheets • Prompt-to-Table & Mermaid Flowchart Builder
+              {assets.length} revision sheets • Prompt-to-Table &amp; Mermaid Flowchart Builder
             </p>
           </div>
         </div>
@@ -621,6 +900,112 @@ export function AdminRevisionStudio({
       </header>
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
+        {/* 0. Chapter Quiz Knowledge Ledger Bar (100% Quiz Coverage Cache) */}
+        <section className="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-5 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div
+                className={`p-2.5 rounded-xl border shrink-0 ${
+                  ledgerStatus.stale
+                    ? 'bg-amber-50 border-amber-200 text-amber-700'
+                    : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                }`}
+              >
+                <Database className="w-5 h-5" />
+              </div>
+              <div className="space-y-0.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-sm font-extrabold text-slate-900">
+                    Chapter Quiz Knowledge Ledger
+                  </h2>
+                  {ledgerStatus.stale ? (
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase bg-amber-100 text-amber-800 border border-amber-200">
+                      {ledgerStatus.questionCount === 0 ? 'Not Scanned Yet' : 'Out of Sync'}
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase bg-emerald-100 text-emerald-800 border border-emerald-200">
+                      100% Indexed &amp; Cached
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-slate-600">
+                  {ledgerStatus.questionCount > 0 ? (
+                    <>
+                      Analyzed <strong>{ledgerStatus.questionCount}</strong> of{' '}
+                      <strong>{ledgerStatus.currentQuestionCount}</strong> portal MCQs (
+                      <strong>{ledgerStatus.totalFacts}</strong> tested facts &amp; synonyms stored)
+                      {ledgerStatus.syncedAt
+                        ? ` • Synced ${new Date(ledgerStatus.syncedAt).toLocaleDateString()}`
+                        : ''}
+                    </>
+                  ) : (
+                    <>
+                      All <strong>{ledgerStatus.currentQuestionCount}</strong> MCQs (stems, options &amp; explanations) will be concurrently deep-scanned across your Gemini key pool to enrich every table automatically.
+                    </>
+                  )}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => handleDeepScan(true)}
+              disabled={deepScanning || ledgerStatus.currentQuestionCount === 0}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold shadow-xs transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+            >
+              {deepScanning ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>Mining All Quizzes...</span>
+                </>
+              ) : (
+                <>
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>
+                    {ledgerStatus.questionCount > 0
+                      ? 'Re-Sync All Quizzes'
+                      : `Deep-Scan All ${ledgerStatus.currentQuestionCount} MCQs`}
+                  </span>
+                </>
+              )}
+            </button>
+          </div>
+
+          {deepScanning && scanProgress && (
+            <div className="space-y-1.5 pt-1">
+              <div className="flex items-center justify-between text-[11px] font-bold text-slate-600">
+                <span>
+                  Concurrent multi-key scan: Batch {scanProgress.completedChunks} /{' '}
+                  {scanProgress.totalChunks}
+                </span>
+                <span>
+                  {scanProgress.processedQuestions} / {scanProgress.totalQuestions} MCQs
+                </span>
+              </div>
+              <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                <div
+                  className="h-full bg-emerald-600 transition-all duration-300"
+                  style={{
+                    width: `${Math.min(
+                      100,
+                      Math.round(
+                        (scanProgress.completedChunks / Math.max(scanProgress.totalChunks, 1)) * 100
+                      )
+                    )}%`,
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
+          {scanError && (
+            <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{scanError}</span>
+            </div>
+          )}
+        </section>
+
         {/* 1. AI Exam-Gap Recommender */}
         <section className="bg-white rounded-2xl border border-indigo-200/80 shadow-xs p-5 sm:p-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -1325,6 +1710,323 @@ export function AdminRevisionStudio({
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
                 />
               </div>
+            </div>
+
+            {/* Surgical AI Refinement Bar + Quiz Bank Coverage Auditor */}
+            <div className="rounded-2xl border border-indigo-200/80 bg-indigo-50/40 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Wand2 className="w-4 h-4 text-indigo-600" />
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-indigo-950">
+                    Surgical AI Refiner (Keep Original Structure)
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {previousDraft && (
+                    <button
+                      type="button"
+                      onClick={handleUndoRefine}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>Undo AI Edit</span>
+                    </button>
+                  )}
+
+                  {isDraftTable && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => runSurgicalRefine('ENRICH_SYNONYMS')}
+                        disabled={refining || auditing}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-indigo-200 hover:bg-indigo-50 text-xs font-extrabold text-indigo-800 cursor-pointer disabled:opacity-50"
+                        title="Keep exact rows/columns; enrich cells with missing synonyms like Boarling / Piglet from chapter MCQs"
+                      >
+                        <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                        <span>Enrich Synonyms</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => runSurgicalRefine('FILL_BLANKS')}
+                        disabled={refining || auditing || !hasBlankCells}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-extrabold cursor-pointer disabled:opacity-45 ${
+                          hasBlankCells
+                            ? 'bg-emerald-600 border-emerald-600 text-white hover:bg-emerald-700 shadow-2xs'
+                            : 'bg-white border-slate-200 text-slate-500'
+                        }`}
+                        title="Fill ONLY empty cells after manually adding a + Row or + Column"
+                      >
+                        <Wand2 className="w-3.5 h-3.5" />
+                        <span>Fill Blank Cells</span>
+                      </button>
+                    </>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={handleAuditGaps}
+                    disabled={auditing || refining}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold cursor-pointer disabled:opacity-50"
+                    title="Compare this table against ALL chapter MCQs to find missing rows, columns, or tested facts"
+                  >
+                    {auditing ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <BarChart3 className="w-3.5 h-3.5" />
+                    )}
+                    <span>{auditing ? 'Auditing Quizzes...' : 'Audit vs. All Quizzes'}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  value={refineInstruction}
+                  onChange={e => setRefineInstruction(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter' && !refining) {
+                      e.preventDefault()
+                      runSurgicalRefine('INSTRUCTION')
+                    }
+                  }}
+                  placeholder='e.g. "Add Boarling / Piglet synonym in Pig row, add Camel & Rabbit rows, or add Gestation column..."'
+                  className="flex-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                />
+
+                <button
+                  type="button"
+                  onClick={() => setLockStructure(prev => !prev)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold cursor-pointer shrink-0 ${
+                    lockStructure
+                      ? 'bg-white border-emerald-300 text-emerald-800'
+                      : 'bg-white border-slate-200 text-slate-600'
+                  }`}
+                  title="When locked, AI keeps your existing headers/rows intact and only edits or appends requested items"
+                >
+                  {lockStructure ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
+                  <span>{lockStructure ? 'Structure Locked' : 'Flexible Structure'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => runSurgicalRefine('INSTRUCTION')}
+                  disabled={refining || auditing || !refineInstruction.trim()}
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold cursor-pointer disabled:opacity-50 shrink-0"
+                >
+                  {refining ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Refining...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Wand2 className="w-3.5 h-3.5 text-amber-300" />
+                      <span>Refine Draft</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              {refineSummary && (
+                <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800 flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>{refineSummary}</span>
+                </div>
+              )}
+
+              {refineError && (
+                <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{refineError}</span>
+                </div>
+              )}
+
+              {/* Audit Gap Results Panel */}
+              {auditResult && (
+                <div className="rounded-xl border border-indigo-200 bg-white p-3.5 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-700">
+                        Quiz Bank Audit Summary
+                      </span>
+                      <p className="text-xs text-slate-700 font-medium mt-0.5">
+                        {auditResult.coverageSummary}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setAuditResult(null)}
+                      className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  {(auditResult.missingColumns?.length > 0 ||
+                    auditResult.missingRows?.length > 0 ||
+                    auditResult.missingFacts?.length > 0) && (
+                    <div className="space-y-2.5">
+                      {auditResult.missingColumns?.length > 0 && (
+                        <div>
+                          <div className="text-[10px] font-extrabold uppercase text-slate-500 mb-1">
+                            Missing Columns
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {auditResult.missingColumns.map(col => {
+                              const active = selectedAuditColIds.has(col.id)
+                              return (
+                                <button
+                                  key={col.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedAuditColIds(prev => {
+                                      const next = new Set(prev)
+                                      if (next.has(col.id)) next.delete(col.id)
+                                      else next.add(col.id)
+                                      return next
+                                    })
+                                  }}
+                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-bold cursor-pointer ${
+                                    active
+                                      ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
+                                      : 'bg-slate-50 border-slate-200 text-slate-500'
+                                  }`}
+                                  title={col.reason}
+                                >
+                                  {active ? (
+                                    <CheckSquare className="w-3.5 h-3.5 text-emerald-600" />
+                                  ) : (
+                                    <Square className="w-3.5 h-3.5" />
+                                  )}
+                                  <span>+ Col: {col.columnName}</span>
+                                  {col.questionCount ? (
+                                    <span className="text-[10px] opacity-75">({col.questionCount} Qs)</span>
+                                  ) : null}
+                                </button>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {auditResult.missingRows?.length > 0 && (
+                        <div>
+                          <div className="text-[10px] font-extrabold uppercase text-slate-500 mb-1">
+                            Missing Rows / Entities
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {auditResult.missingRows.map(row => {
+                              const active = selectedAuditRowIds.has(row.id)
+                              return (
+                                <button
+                                  key={row.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedAuditRowIds(prev => {
+                                      const next = new Set(prev)
+                                      if (next.has(row.id)) next.delete(row.id)
+                                      else next.add(row.id)
+                                      return next
+                                    })
+                                  }}
+                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-bold cursor-pointer ${
+                                    active
+                                      ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
+                                      : 'bg-slate-50 border-slate-200 text-slate-500'
+                                  }`}
+                                  title={row.reason}
+                                >
+                                  {active ? (
+                                    <CheckSquare className="w-3.5 h-3.5 text-emerald-600" />
+                                  ) : (
+                                    <Square className="w-3.5 h-3.5" />
+                                  )}
+                                  <span>+ Row: {row.rowLabel}</span>
+                                  {row.questionCount ? (
+                                    <span className="text-[10px] opacity-75">({row.questionCount} Qs)</span>
+                                  ) : null}
+                                </button>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {auditResult.missingFacts?.length > 0 && (
+                        <div>
+                          <div className="text-[10px] font-extrabold uppercase text-slate-500 mb-1">
+                            Uncovered Quiz Facts &amp; Synonyms
+                          </div>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5">
+                            {auditResult.missingFacts.map(f => {
+                              const active = selectedAuditFactIds.has(f.id)
+                              return (
+                                <button
+                                  key={f.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedAuditFactIds(prev => {
+                                      const next = new Set(prev)
+                                      if (next.has(f.id)) next.delete(f.id)
+                                      else next.add(f.id)
+                                      return next
+                                    })
+                                  }}
+                                  className={`text-left p-2 rounded-lg border text-xs flex items-start gap-2 cursor-pointer ${
+                                    active
+                                      ? 'bg-emerald-50/70 border-emerald-400 text-slate-900'
+                                      : 'bg-slate-50 border-slate-200 text-slate-500'
+                                  }`}
+                                >
+                                  {active ? (
+                                    <CheckSquare className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                                  ) : (
+                                    <Square className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                                  )}
+                                  <div className="min-w-0">
+                                    <div className="font-bold">
+                                      {f.title}{' '}
+                                      {f.questionCount ? (
+                                        <span className="text-[10px] font-semibold text-indigo-700">
+                                          ({f.questionCount} Qs)
+                                        </span>
+                                      ) : null}
+                                    </div>
+                                    <div className="text-[11px] text-slate-600">{f.detail}</div>
+                                  </div>
+                                </button>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="flex justify-end pt-1">
+                        <button
+                          type="button"
+                          onClick={() => runSurgicalRefine('APPLY_AUDIT_ITEMS')}
+                          disabled={
+                            refining ||
+                            (selectedAuditColIds.size === 0 &&
+                              selectedAuditRowIds.size === 0 &&
+                              selectedAuditFactIds.size === 0)
+                          }
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer disabled:opacity-50"
+                        >
+                          {refining ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                          )}
+                          <span>Merge Selected Quiz Additions into Draft</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Structured Table Grid Editor */}

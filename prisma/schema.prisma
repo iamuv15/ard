@@ -22,6 +22,7 @@ model Chapter {
   audioTracks ChapterAudioTrack[]
   attemptLogs QuestionAttemptLog[]
   revisionAssets ChapterRevisionAsset[]
+  quizLedger  ChapterQuizLedger?
   createdAt   DateTime            @default(now())
 }
 
@@ -323,4 +324,17 @@ model ChapterRevisionAsset {
 
   @@index([chapterId, topic])
   @@index([chapterId, isPublished])
+}
+
+model ChapterQuizLedger {
+  id            Int      @id @default(autoincrement())
+  chapterId     Int      @unique
+  chapter       Chapter  @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  questionCount Int      @default(0)
+  totalFacts    Int      @default(0)
+  factsJson     Json
+  topicsSummary Json?
+  syncedAt      DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 }

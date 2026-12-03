@@ -1,49 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { cookies } from 'next/headers'
 import prisma from '@/lib/prisma'
+import { checkAdminAuth } from '@/lib/adminAuth'
+import { callGeminiJson } from '@/lib/geminiPool'
+import {
+  formatLedgerFactsForPrompt,
+  getOrMineChapterQuizLedger,
+} from '@/lib/chapterQuizMiner'
 
 export const maxDuration = 60
 export const dynamic = 'force-dynamic'
-
-let roundRobinIndex = 0
-
-function getGeminiKeys(): string[] {
-  return [
-    process.env.GEMINI_API_KEY,
-    process.env.GEMINI_API_KEY_2,
-  ].filter((k): k is string => Boolean(k && k.trim().length > 0))
-}
-
-function getNextApiKey(keys: string[]): string {
-  const key = keys[roundRobinIndex % keys.length]
-  roundRobinIndex = (roundRobinIndex + 1) % keys.length
-  return key
-}
-
-async function checkAdminAuth(): Promise<boolean> {
-  const cookieStore = await cookies()
-  const sessionCookie = cookieStore.get('admin_session')
-  return Boolean(
-    sessionCookie &&
-      (sessionCookie.value === 'true' || sessionCookie.value === 'authenticated')
-  )
-}
-
-function parseJsonFromResponse(raw: string): Record<string, unknown> | null {
-  try {
-    const cleaned = raw
-      .trim()
-      .replace(/^```(?:json)?\s*/i, '')
-      .replace(/\s*```$/i, '')
-      .trim()
-    const firstBrace = cleaned.indexOf('{')
-    const lastBrace = cleaned.lastIndexOf('}')
-    if (firstBrace === -1 || lastBrace === -1) return null
-    return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1))
-  } catch {
-    return null
-  }
-}
 
 export async function POST(
   _request: NextRequest,
@@ -65,10 +30,6 @@ export async function POST(
       select: {
         id: true,
         name: true,
-        quizzes: {
-          where: { topic: { not: null } },
-          select: { topic: true },
-        },
         revisionAssets: {
           select: { id: true, title: true, topic: true, assetType: true },
         },
@@ -79,32 +40,17 @@ export async function POST(
       return NextResponse.json({ error: 'Chapter not found' }, { status: 404 })
     }
 
-    // Aggregate MCQ topic distribution + sample question stems across topics
-    const questions = await prisma.question.findMany({
-      where: { quiz: { chapterId } },
-      select: { topic: true, difficulty: true, questionText: true },
-      take: 450,
-    })
+    // Read 100% exhaustive Quiz Knowledge Ledger (auto-scans concurrently if missing/stale)
+    const ledger = await getOrMineChapterQuizLedger(chapterId)
 
-    const topicMap = new Map<string, { total: number; hard: number; samples: string[] }>()
-    for (const q of questions) {
-      const t = (q.topic || 'General').trim()
-      const entry = topicMap.get(t) || { total: 0, hard: 0, samples: [] }
-      entry.total += 1
-      if (q.difficulty === 'Hard') entry.hard += 1
-      if (entry.samples.length < 4) {
-        entry.samples.push(q.questionText.slice(0, 110))
-      }
-      topicMap.set(t, entry)
-    }
-
-    const topicSummary = Array.from(topicMap.entries())
-      .sort((a, b) => b[1].total - a[1].total)
+    const topicSummaryText = ledger.topicsSummary
       .map(
-        ([topic, stats]) =>
-          `- ${topic}: ${stats.total} MCQs (${stats.hard} Hard). Sample stems: ${stats.samples.join(' | ')}`
+        t =>
+          `- ${t.topic}: ${t.questionCount} MCQs (Key entities: ${t.topEntities.join(', ')})`
       )
       .join('\n')
+
+    const topFactsText = formatLedgerFactsForPrompt(ledger.facts.slice(0, 140))
 
     const existingAssetsText =
       chapter.revisionAssets.length > 0
@@ -113,103 +59,63 @@ export async function POST(
             .join('\n')
         : 'None created yet.'
 
-    const keys = getGeminiKeys()
-    if (keys.length === 0) {
-      return NextResponse.json({ error: 'Missing Gemini API keys' }, { status: 500 })
-    }
+    const promptText = `You are a NABARD Grade A (ARD) & ICAR JRF/SRF Senior Exam Strategist designing the master blueprint of **6 to 10 high-yield Quick Revision sheets** for "${chapter.name}".
 
-    const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'
-    const promptText = `You are a NABARD Grade A (ARD) & ICAR JRF/SRF Senior Exam Strategist.
+We have exhaustively mined **100% of ALL ${ledger.questionCount} quiz questions** in this chapter below.
 Task:
-1. Analyze our chapter "${chapter.name}" MCQ bank distribution below.
-2. Search the web (current NABARD Grade A ARD, IBPS AFO, and ICAR syllabi / PYQs) for any high-yield classifications, threshold metrics, disease/nutrient charts, or decision trees in "${chapter.name}" that are frequently tested in Indian competitive agri exams.
-3. Recommend 5 to 6 high-impact Quick Revision visual assets (Tables, Comparison Matrices, or Mermaid Flowcharts) that the admin should create next — prioritizing uncovered gaps and data-dense topics.
+1. Review the complete Topic MCQ distribution and top mined Knowledge Ledger facts below.
+2. Search the web (current NABARD Grade A ARD, IBPS AFO, and ICAR syllabi / PYQs) for any high-yield classifications, threshold metrics, disease/nutrient charts, or decision trees in "${chapter.name}" that should be included.
+3. Propose **6 to 8 high-impact Quick Revision sheets (Tables, Comparison Matrices, or Mermaid Flowcharts)** that collectively maximize MCQ & syllabus coverage—prioritizing high question-count clusters that do not yet have sheets.
 4. Do NOT duplicate assets that already exist. Do NOT suggest any "Exam Trap" sections.
 
-OUR MCQ TOPIC COVERAGE (${questions.length} sampled questions):
-${topicSummary || 'No MCQs uploaded yet.'}
+COMPLETE CHAPTER TOPIC BREAKDOWN (${ledger.questionCount} total MCQs):
+${topicSummaryText || 'No MCQs uploaded yet.'}
+
+HIGHEST-FREQUENCY MINED FACTS (${ledger.totalFacts} total distinct facts indexed):
+${topFactsText}
 
 EXISTING REVISION ASSETS:
 ${existingAssetsText}
 
-Output ONLY strict JSON matching this exact structure (no extra commentary outside JSON):
+Output ONLY strict JSON matching this exact structure:
 {
-  "chapterGapSummary": "2-sentence overview of where our MCQ density is highest and which syllabus areas lack quick visual revision sheets.",
+  "chapterGapSummary": "2-sentence overview quantifying portal MCQ clusters and which high-weightage syllabus areas lack quick visual revision sheets.",
   "recommendations": [
     {
       "title": "Suggested sheet title",
       "topic": "Canonical chapter topic it belongs to",
       "assetType": "TABLE" | "COMPARISON" | "MATRIX" | "FLOWCHART",
       "priority": "HIGH" | "MEDIUM",
-      "whyHighYield": "1-sentence rationale referencing portal MCQ weightage or NABARD/ICAR PYQ trends",
-      "draftPrompt": "Detailed ready-to-run prompt that the admin can click once to generate this exact visual table/flowchart"
+      "estimatedMcqs": 45,
+      "whyHighYield": "1-sentence rationale referencing portal MCQ coverage & NABARD/ICAR PYQ trends",
+      "draftPrompt": "Detailed ready-to-run prompt listing key columns/rows/synonyms for the admin to generate this sheet in 1 click"
     }
   ]
 }`
 
-    let parsed: Record<string, unknown> | null = null
-    let webGrounded = false
-    let lastError = 'Recommendation failed'
+    const { data, webGrounded } = await callGeminiJson<Record<string, unknown>>({
+      parts: [{ text: promptText }],
+      temperature: 0.2,
+      useSearchGrounding: true,
+    })
 
-    // Try with google_search grounding first, then clean JSON fallback without tools if needed
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const apiKey = getNextApiKey(keys)
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`
-      const useSearch = attempt === 0
-
-      try {
-        const res = await fetch(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: promptText }] }],
-            ...(useSearch
-              ? { tools: [{ google_search: {} }] }
-              : {
-                  generationConfig: {
-                    temperature: 0.2,
-                    responseMimeType: 'application/json',
-                  },
-                }),
-          }),
-        })
-
-        if (!res.ok) {
-          lastError = `Gemini error ${res.status}: ${(await res.text()).slice(0, 180)}`
-          continue
-        }
-
-        const data = await res.json()
-        const parts = data?.candidates?.[0]?.content?.parts || []
-        const combinedText = parts
-          .map((p: { text?: string }) => p.text || '')
-          .join('\n')
-
-        const candidate = parseJsonFromResponse(combinedText)
-        if (candidate && Array.isArray(candidate.recommendations)) {
-          parsed = candidate
-          webGrounded = useSearch
-          break
-        }
-        lastError = 'AI returned unparseable recommendation JSON'
-      } catch (err: unknown) {
-        lastError = err instanceof Error ? err.message : 'Request failed'
-      }
-    }
-
-    if (!parsed) {
-      return NextResponse.json({ error: lastError }, { status: 502 })
+    if (!Array.isArray(data.recommendations)) {
+      return NextResponse.json(
+        { error: 'AI returned invalid recommendation format' },
+        { status: 502 }
+      )
     }
 
     return NextResponse.json({
       webGrounded,
-      questionCount: questions.length,
-      ...parsed,
+      questionCount: ledger.questionCount,
+      totalFacts: ledger.totalFacts,
+      ...data,
     })
   } catch (error) {
     console.error('[admin/revision/recommend] Error:', error)
     return NextResponse.json(
-      { error: 'Failed to analyze chapter gaps' },
+      { error: error instanceof Error ? error.message : 'Failed to analyze chapter gaps' },
       { status: 500 }
     )
   }
