@@ -99,7 +99,7 @@ function ExpandableCellContent({
           expanded ? 'block' : 'line-clamp-3'
         } ${
           shouldBlur
-            ? 'blur-[6px] opacity-60 group-hover:blur-none group-hover:opacity-100 bg-slate-200/70 rounded px-1'
+            ? 'blur-[6px] opacity-60 bg-slate-200/70 rounded px-1'
             : ''
         }`}
       >
@@ -299,7 +299,7 @@ export function RevisionAssetCard({
       {/* Recall mode hint banner */}
       {tableMode && blurRecall && (
         <div className="px-5 py-2 bg-amber-50/80 border-b border-amber-200/70 text-[11px] font-bold text-amber-800 flex items-center justify-between gap-2">
-          <span>Active Recall Mode ON — Hover or tap any blurred cell to check your memory.</span>
+          <span>Active Recall Mode ON — Click or tap any blurred cell to reveal.</span>
           {revealedCells.size > 0 && (
             <button
               type="button"
