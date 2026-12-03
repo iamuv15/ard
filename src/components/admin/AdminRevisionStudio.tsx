@@ -21,6 +21,8 @@ import {
   Save,
   ExternalLink,
   X,
+  GripVertical,
+  GripHorizontal,
 } from 'lucide-react'
 import {
   RevisionAssetCard,
@@ -116,6 +118,47 @@ export function AdminRevisionStudio({
   const [draft, setDraft] = useState<DraftAsset | null>(null)
   const [saving, setSaving] = useState(false)
   const [saveMessage, setSaveMessage] = useState<string | null>(null)
+  const [dragColIdx, setDragColIdx] = useState<number | null>(null)
+  const [dropColIdx, setDropColIdx] = useState<number | null>(null)
+  const [dragRowIdx, setDragRowIdx] = useState<number | null>(null)
+  const [dropRowIdx, setDropRowIdx] = useState<number | null>(null)
+
+  const reorderTableColumn = (fromIdx: number, toIdx: number) => {
+    if (!draft || draft.assetType === 'FLOWCHART' || fromIdx === toIdx) return
+    const tbl = draft.content as TableRevisionContent
+    const cols = [...(tbl.columns || [])]
+    if (fromIdx < 0 || toIdx < 0 || fromIdx >= cols.length || toIdx >= cols.length) return
+
+    const [movedCol] = cols.splice(fromIdx, 1)
+    cols.splice(toIdx, 0, movedCol)
+
+    const nextRows = (tbl.rows || []).map(r => {
+      const padded = Array.from({ length: cols.length }, (_, i) => r[i] ?? '')
+      const [movedCell] = padded.splice(fromIdx, 1)
+      padded.splice(toIdx, 0, movedCell)
+      return padded
+    })
+
+    setDraft({
+      ...draft,
+      content: { ...tbl, columns: cols, rows: nextRows },
+    })
+  }
+
+  const reorderTableRow = (fromIdx: number, toIdx: number) => {
+    if (!draft || draft.assetType === 'FLOWCHART' || fromIdx === toIdx) return
+    const tbl = draft.content as TableRevisionContent
+    const nextRows = (tbl.rows || []).map(r => [...r])
+    if (fromIdx < 0 || toIdx < 0 || fromIdx >= nextRows.length || toIdx >= nextRows.length) return
+
+    const [movedRow] = nextRows.splice(fromIdx, 1)
+    nextRows.splice(toIdx, 0, movedRow)
+
+    setDraft({
+      ...draft,
+      content: { ...tbl, rows: nextRows },
+    })
+  }
 
   const refreshAssets = async () => {
     const res = await fetch(`/ard/api/chapters/${chapter.id}/revision?includeDrafts=true`)
@@ -657,10 +700,15 @@ export function AdminRevisionStudio({
             {/* Structured Table Grid Editor */}
             {isDraftTable && draftTableContent && (
               <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
-                    Table Cells Editor
-                  </span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
+                      Table Cells Editor
+                    </span>
+                    <span className="text-[11px] font-medium text-slate-400">
+                      Drag grip handles to reorder rows &amp; columns
+                    </span>
+                  </div>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
@@ -706,64 +754,198 @@ export function AdminRevisionStudio({
                   <table className="w-full text-xs">
                     <thead className="bg-slate-100">
                       <tr>
-                        {(draftTableContent.columns || []).map((col, cIdx) => (
-                          <th key={cIdx} className="p-1.5">
-                            <input
-                              value={col}
-                              onChange={e => {
-                                const nextCols = [...(draftTableContent.columns || [])]
-                                nextCols[cIdx] = e.target.value
-                                setDraft({
-                                  ...draft,
-                                  content: { ...draftTableContent, columns: nextCols },
-                                })
+                        <th className="w-8 px-1.5 text-center text-[10px] font-bold uppercase text-slate-400">
+                          Move
+                        </th>
+                        {(draftTableContent.columns || []).map((col, cIdx) => {
+                          const isColDragging = dragColIdx === cIdx
+                          const isColDropTarget = dropColIdx === cIdx && dragColIdx !== null && dragColIdx !== cIdx
+                          return (
+                            <th
+                              key={cIdx}
+                              onDragOver={e => {
+                                if (dragColIdx === null) return
+                                e.preventDefault()
+                                e.dataTransfer.dropEffect = 'move'
+                                if (dropColIdx !== cIdx) setDropColIdx(cIdx)
                               }}
-                              className="w-full px-2 py-1 rounded border border-slate-300 bg-white font-bold"
-                            />
-                          </th>
-                        ))}
+                              onDrop={e => {
+                                if (dragColIdx === null) return
+                                e.preventDefault()
+                                reorderTableColumn(dragColIdx, cIdx)
+                                setDragColIdx(null)
+                                setDropColIdx(null)
+                              }}
+                              className={`p-1.5 min-w-[140px] transition-colors ${
+                                isColDragging ? 'opacity-40' : ''
+                              } ${isColDropTarget ? 'bg-emerald-100/80 ring-2 ring-inset ring-emerald-500' : ''}`}
+                            >
+                              <div className="flex items-center justify-between gap-1 mb-1">
+                                <div
+                                  draggable
+                                  onDragStart={e => {
+                                    setDragRowIdx(null)
+                                    setDropRowIdx(null)
+                                    setDragColIdx(cIdx)
+                                    e.dataTransfer.effectAllowed = 'move'
+                                    e.dataTransfer.setData('text/plain', `col:${cIdx}`)
+                                  }}
+                                  onDragEnd={() => {
+                                    setDragColIdx(null)
+                                    setDropColIdx(null)
+                                  }}
+                                  className="flex-1 flex items-center justify-center py-0.5 rounded bg-slate-200/70 hover:bg-emerald-100 text-slate-500 hover:text-emerald-700 cursor-grab active:cursor-grabbing select-none"
+                                  title="Drag to reorder column"
+                                >
+                                  <GripHorizontal className="w-3.5 h-3.5" />
+                                </div>
+                                {(draftTableContent.columns || []).length > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const nextCols = (draftTableContent.columns || []).filter(
+                                        (_, idx) => idx !== cIdx
+                                      )
+                                      const nextRows = (draftTableContent.rows || []).map(r =>
+                                        r.filter((_, idx) => idx !== cIdx)
+                                      )
+                                      setDraft({
+                                        ...draft,
+                                        content: {
+                                          ...draftTableContent,
+                                          columns: nextCols,
+                                          rows: nextRows,
+                                        },
+                                      })
+                                    }}
+                                    className="p-0.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                    title="Delete column"
+                                  >
+                                    <X className="w-3 h-3" />
+                                  </button>
+                                )}
+                              </div>
+                              <input
+                                value={col}
+                                onChange={e => {
+                                  const nextCols = [...(draftTableContent.columns || [])]
+                                  nextCols[cIdx] = e.target.value
+                                  setDraft({
+                                    ...draft,
+                                    content: { ...draftTableContent, columns: nextCols },
+                                  })
+                                }}
+                                className="w-full px-2 py-1 rounded border border-slate-300 bg-white font-bold"
+                              />
+                            </th>
+                          )
+                        })}
                         <th className="w-8" />
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {(draftTableContent.rows || []).map((row, rIdx) => (
-                        <tr key={rIdx}>
-                          {row.map((cell, cIdx) => (
-                            <td key={cIdx} className="p-1.5">
-                              <input
-                                value={cell}
-                                onChange={e => {
-                                  const nextRows = (draftTableContent.rows || []).map(r => [...r])
-                                  nextRows[rIdx][cIdx] = e.target.value
+                      {(draftTableContent.rows || []).map((row, rIdx) => {
+                        const isRowDragging = dragRowIdx === rIdx
+                        const isRowDropTarget = dropRowIdx === rIdx && dragRowIdx !== null && dragRowIdx !== rIdx
+                        return (
+                          <tr
+                            key={rIdx}
+                            onDragOver={e => {
+                              if (dragRowIdx === null) return
+                              e.preventDefault()
+                              e.dataTransfer.dropEffect = 'move'
+                              if (dropRowIdx !== rIdx) setDropRowIdx(rIdx)
+                            }}
+                            onDrop={e => {
+                              if (dragRowIdx === null) return
+                              e.preventDefault()
+                              reorderTableRow(dragRowIdx, rIdx)
+                              setDragRowIdx(null)
+                              setDropRowIdx(null)
+                            }}
+                            className={`transition-colors ${
+                              isRowDragging ? 'opacity-40 bg-slate-50' : ''
+                            } ${isRowDropTarget ? 'bg-emerald-50 ring-2 ring-inset ring-emerald-500' : ''}`}
+                          >
+                            <td className="p-1 text-center">
+                              <div
+                                draggable
+                                onDragStart={e => {
+                                  setDragColIdx(null)
+                                  setDropColIdx(null)
+                                  setDragRowIdx(rIdx)
+                                  e.dataTransfer.effectAllowed = 'move'
+                                  e.dataTransfer.setData('text/plain', `row:${rIdx}`)
+                                }}
+                                onDragEnd={() => {
+                                  setDragRowIdx(null)
+                                  setDropRowIdx(null)
+                                }}
+                                className="inline-flex items-center justify-center p-1 rounded text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 cursor-grab active:cursor-grabbing select-none"
+                                title="Drag to reorder row"
+                              >
+                                <GripVertical className="w-4 h-4" />
+                              </div>
+                            </td>
+                            {row.map((cell, cIdx) => {
+                              const isColHighlight =
+                                dropColIdx === cIdx && dragColIdx !== null && dragColIdx !== cIdx
+                              return (
+                                <td
+                                  key={cIdx}
+                                  onDragOver={e => {
+                                    if (dragColIdx === null) return
+                                    e.preventDefault()
+                                    e.dataTransfer.dropEffect = 'move'
+                                    if (dropColIdx !== cIdx) setDropColIdx(cIdx)
+                                  }}
+                                  onDrop={e => {
+                                    if (dragColIdx === null) return
+                                    e.preventDefault()
+                                    reorderTableColumn(dragColIdx, cIdx)
+                                    setDragColIdx(null)
+                                    setDropColIdx(null)
+                                  }}
+                                  className={`p-1.5 min-w-[140px] ${
+                                    isColHighlight ? 'bg-emerald-50/70' : ''
+                                  }`}
+                                >
+                                  <input
+                                    value={cell}
+                                    onChange={e => {
+                                      const nextRows = (draftTableContent.rows || []).map(r => [...r])
+                                      nextRows[rIdx][cIdx] = e.target.value
+                                      setDraft({
+                                        ...draft,
+                                        content: { ...draftTableContent, rows: nextRows },
+                                      })
+                                    }}
+                                    className="w-full px-2 py-1 rounded border border-slate-200"
+                                  />
+                                </td>
+                              )
+                            })}
+                            <td className="p-1 text-center">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const nextRows = (draftTableContent.rows || []).filter(
+                                    (_, idx) => idx !== rIdx
+                                  )
                                   setDraft({
                                     ...draft,
                                     content: { ...draftTableContent, rows: nextRows },
                                   })
                                 }}
-                                className="w-full px-2 py-1 rounded border border-slate-200"
-                              />
+                                className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                                title="Delete row"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
                             </td>
-                          ))}
-                          <td className="p-1 text-center">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const nextRows = (draftTableContent.rows || []).filter(
-                                  (_, idx) => idx !== rIdx
-                                )
-                                setDraft({
-                                  ...draft,
-                                  content: { ...draftTableContent, rows: nextRows },
-                                })
-                              }}
-                              className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
-                              title="Delete row"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
+                          </tr>
+                        )
+                      })}
                     </tbody>
                   </table>
                 </div>
