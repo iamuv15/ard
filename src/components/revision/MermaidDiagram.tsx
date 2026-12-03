@@ -1,7 +1,15 @@
 'use client'
 
-import { useEffect, useId, useState } from 'react'
-import { ZoomIn, ZoomOut, RotateCcw, AlertCircle } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import {
+  ZoomIn,
+  ZoomOut,
+  RotateCcw,
+  AlertCircle,
+  Maximize2,
+  Minimize2,
+  Move,
+} from 'lucide-react'
 
 /**
  * Sanitizes common unquoted special characters (parentheses, colons, % signs, commas)
@@ -10,21 +18,16 @@ import { ZoomIn, ZoomOut, RotateCcw, AlertCircle } from 'lucide-react'
  */
 export function sanitizeMermaidCode(raw: string): string {
   let code = (raw || '').trim()
-  // Strip accidental markdown fences if present
   code = code.replace(/^```(?:mermaid)?\s*/i, '').replace(/\s*```$/i, '').trim()
   if (!code) return ''
 
-  // Quote unquoted square-bracket node labels: ID[Some label (with parens)] -> ID["Some label (with parens)"]
-  // Avoid matching already-quoted ["..."] or double-bracket [["..."]] or shape tokens [(...)]
   code = code.replace(/([A-Za-z0-9_-]+)\[([^"\[\]{}]+)\]/g, (_m, id, label) => {
-    // Skip Mermaid stadium/cylinder/subroutine inner markers if label starts with (, [, / or \
     const trimmed = label.trim()
     if (/^[(\[/\\]/.test(trimmed)) return `${id}[${label}]`
     const safeLabel = trimmed.replace(/"/g, "'")
     return `${id}["${safeLabel}"]`
   })
 
-  // Quote unquoted curly diamond labels: ID{Is pH > 8.5?} -> ID{"Is pH > 8.5?"}
   code = code.replace(/([A-Za-z0-9_-]+)\{([^"{}]+)\}/g, (_m, id, label) => {
     if (label.trim().startsWith('{')) return `${id}{${label}}`
     const safeLabel = label.trim().replace(/"/g, "'")
@@ -34,11 +37,39 @@ export function sanitizeMermaidCode(raw: string): string {
   return code
 }
 
+function parseSvgNaturalSize(svgHtml: string): { width: number; height: number } {
+  if (!svgHtml) return { width: 900, height: 500 }
+  const viewBoxMatch = svgHtml.match(/viewBox=["'][\d.-]+\s+[\d.-]+\s+([\d.]+)\s+([\d.]+)["']/i)
+  if (viewBoxMatch) {
+    const w = parseFloat(viewBoxMatch[1])
+    const h = parseFloat(viewBoxMatch[2])
+    if (w > 0 && h > 0) return { width: w, height: h }
+  }
+  const wMatch = svgHtml.match(/\bwidth=["']([\d.]+)(?:px)?["']/i)
+  const hMatch = svgHtml.match(/\bheight=["']([\d.]+)(?:px)?["']/i)
+  const w = wMatch ? parseFloat(wMatch[1]) : 900
+  const h = hMatch ? parseFloat(hMatch[1]) : 500
+  return { width: w > 0 ? w : 900, height: h > 0 ? h : 500 }
+}
+
+const MIN_ZOOM = 0.25
+const MAX_ZOOM = 50 // 50x (5000%) zooming ability
+
 export function MermaidDiagram({ code }: { code: string }) {
   const reactId = useId().replace(/:/g, '_')
+  const viewportRef = useRef<HTMLDivElement>(null)
   const [svg, setSvg] = useState<string>('')
+  const [naturalSize, setNaturalSize] = useState<{ width: number; height: number }>({
+    width: 900,
+    height: 500,
+  })
   const [error, setError] = useState<string | null>(null)
   const [zoom, setZoom] = useState<number>(1)
+  const [isFullscreen, setIsFullscreen] = useState(false)
+  const [isPanning, setIsPanning] = useState(false)
+  const panStartRef = useRef<{ x: number; y: number; scrollLeft: number; scrollTop: number } | null>(
+    null
+  )
 
   useEffect(() => {
     let cancelled = false
@@ -58,10 +89,10 @@ export function MermaidDiagram({ code }: { code: string }) {
           securityLevel: 'loose',
           theme: 'base',
           flowchart: {
-            useMaxWidth: true,
+            useMaxWidth: false, // Render at true readable natural size
             htmlLabels: true,
             curve: 'basis',
-            padding: 16,
+            padding: 18,
           },
           themeVariables: {
             primaryColor: '#ECFDF5',
@@ -73,15 +104,26 @@ export function MermaidDiagram({ code }: { code: string }) {
             tertiaryColor: '#FFFBEB',
             tertiaryBorderColor: '#F59E0B',
             fontFamily: 'ui-sans-serif, system-ui, -apple-system, sans-serif',
-            fontSize: '14px',
+            fontSize: '15px',
           },
         })
 
         const renderId = `mmd_${reactId}_${Date.now()}`
         const result = await mermaid.render(renderId, cleaned)
         if (!cancelled) {
+          const dims = parseSvgNaturalSize(result.svg)
+          setNaturalSize(dims)
           setSvg(result.svg)
           setError(null)
+
+          // Auto-fit initial zoom if chart is wider than container, keeping readable default
+          requestAnimationFrame(() => {
+            const vp = viewportRef.current
+            if (vp && dims.width > 0) {
+              const fitRatio = Math.min(1, Math.max(0.35, (vp.clientWidth - 32) / dims.width))
+              setZoom(Number(fitRatio.toFixed(2)))
+            }
+          })
         }
       } catch (err: unknown) {
         if (!cancelled) {
@@ -98,6 +140,54 @@ export function MermaidDiagram({ code }: { code: string }) {
     }
   }, [code, reactId])
 
+  const clampZoom = (val: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Number(val.toFixed(2))))
+
+  const handleFitToScreen = () => {
+    const vp = viewportRef.current
+    if (!vp || naturalSize.width <= 0) {
+      setZoom(1)
+      return
+    }
+    const fitRatio = Math.min(1.5, Math.max(MIN_ZOOM, (vp.clientWidth - 32) / naturalSize.width))
+    setZoom(Number(fitRatio.toFixed(2)))
+    vp.scrollTo({ left: 0, top: 0 })
+  }
+
+  const stepZoom = (factor: number) => {
+    setZoom(z => clampZoom(z * factor))
+  }
+
+  const handleWheel: React.WheelEventHandler<HTMLDivElement> = e => {
+    if (!e.ctrlKey && !e.metaKey) return
+    e.preventDefault()
+    const factor = e.deltaY < 0 ? 1.25 : 0.8
+    setZoom(z => clampZoom(z * factor))
+  }
+
+  const handleMouseDown: React.MouseEventHandler<HTMLDivElement> = e => {
+    if (e.button !== 0 || !viewportRef.current) return
+    setIsPanning(true)
+    panStartRef.current = {
+      x: e.clientX,
+      y: e.clientY,
+      scrollLeft: viewportRef.current.scrollLeft,
+      scrollTop: viewportRef.current.scrollTop,
+    }
+  }
+
+  const handleMouseMove: React.MouseEventHandler<HTMLDivElement> = e => {
+    if (!isPanning || !panStartRef.current || !viewportRef.current) return
+    const dx = e.clientX - panStartRef.current.x
+    const dy = e.clientY - panStartRef.current.y
+    viewportRef.current.scrollLeft = panStartRef.current.scrollLeft - dx
+    viewportRef.current.scrollTop = panStartRef.current.scrollTop - dy
+  }
+
+  const stopPanning = () => {
+    setIsPanning(false)
+    panStartRef.current = null
+  }
+
   if (error) {
     return (
       <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 space-y-2">
@@ -112,54 +202,133 @@ export function MermaidDiagram({ code }: { code: string }) {
     )
   }
 
+  const scaledWidth = Math.max(120, Math.round(naturalSize.width * zoom))
+  const scaledHeight = Math.max(100, Math.round(naturalSize.height * zoom))
+
   return (
-    <div className="relative rounded-xl border border-slate-200/80 bg-slate-50/40 overflow-hidden">
-      {/* Zoom controls */}
-      <div className="flex items-center justify-end gap-1 px-3 py-2 border-b border-slate-200/70 bg-white/80">
-        <span className="text-[11px] font-semibold text-slate-400 mr-auto">
-          Interactive Flowchart
-        </span>
-        <button
-          type="button"
-          onClick={() => setZoom(z => Math.max(0.65, Number((z - 0.15).toFixed(2))))}
-          className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
-          title="Zoom Out"
-        >
-          <ZoomOut className="w-3.5 h-3.5" />
-        </button>
-        <span className="text-[11px] font-bold text-slate-600 w-10 text-center tabular-nums">
-          {Math.round(zoom * 100)}%
-        </span>
-        <button
-          type="button"
-          onClick={() => setZoom(z => Math.min(1.6, Number((z + 0.15).toFixed(2))))}
-          className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
-          title="Zoom In"
-        >
-          <ZoomIn className="w-3.5 h-3.5" />
-        </button>
-        {zoom !== 1 && (
+    <div
+      className={`${
+        isFullscreen
+          ? 'fixed inset-4 z-50 bg-white rounded-2xl border border-slate-300 shadow-2xl flex flex-col'
+          : 'relative rounded-xl border border-slate-200/80 bg-slate-50/40 overflow-hidden'
+      }`}
+    >
+      {/* Zoom & Pan Controls */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-slate-200/70 bg-white/95 shrink-0">
+        <div className="flex items-center gap-2 text-[11px] font-semibold text-slate-500">
+          <Move className="w-3.5 h-3.5 text-slate-400" />
+          <span>Drag to pan • Ctrl + Scroll to zoom (up to 50×)</span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1">
+          <button
+            type="button"
+            onClick={handleFitToScreen}
+            className="px-2 py-1 rounded-lg text-[11px] font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
+            title="Fit entire flowchart inside box"
+          >
+            Fit
+          </button>
           <button
             type="button"
             onClick={() => setZoom(1)}
+            className={`px-2 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
+              Math.abs(zoom - 1) < 0.05
+                ? 'bg-emerald-50 text-emerald-700'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+            title="Native 100% readable font size"
+          >
+            1×
+          </button>
+          <button
+            type="button"
+            onClick={() => setZoom(2.5)}
+            className="px-2 py-1 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+          >
+            2.5×
+          </button>
+          <button
+            type="button"
+            onClick={() => setZoom(5)}
+            className="px-2 py-1 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+          >
+            5×
+          </button>
+          <button
+            type="button"
+            onClick={() => setZoom(15)}
+            className="px-2 py-1 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+          >
+            15×
+          </button>
+
+          <div className="h-4 w-px bg-slate-200 mx-1" />
+
+          <button
+            type="button"
+            onClick={() => stepZoom(0.75)}
+            disabled={zoom <= MIN_ZOOM}
+            className="p-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-40"
+            title="Zoom Out"
+          >
+            <ZoomOut className="w-3.5 h-3.5" />
+          </button>
+          <span className="text-[11px] font-extrabold text-slate-700 min-w-[54px] text-center tabular-nums">
+            {zoom >= 10 ? `${zoom.toFixed(0)}×` : `${Math.round(zoom * 100)}%`}
+          </span>
+          <button
+            type="button"
+            onClick={() => stepZoom(1.4)}
+            disabled={zoom >= MAX_ZOOM}
+            className="p-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-40"
+            title="Zoom In (up to 50×)"
+          >
+            <ZoomIn className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={handleFitToScreen}
             className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
-            title="Reset Zoom"
+            title="Reset View"
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
-        )}
+          <button
+            type="button"
+            onClick={() => setIsFullscreen(prev => !prev)}
+            className="p-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+            title={isFullscreen ? 'Exit Fullscreen' : 'Open Fullscreen'}
+          >
+            {isFullscreen ? (
+              <Minimize2 className="w-3.5 h-3.5" />
+            ) : (
+              <Maximize2 className="w-3.5 h-3.5" />
+            )}
+          </button>
+        </div>
       </div>
 
-      {/* Scrollable Diagram Canvas */}
-      <div className="p-4 sm:p-6 overflow-x-auto flex justify-center">
+      {/* Scrollable + Drag-to-Pan Diagram Canvas */}
+      <div
+        ref={viewportRef}
+        onWheel={handleWheel}
+        onMouseDown={handleMouseDown}
+        onMouseMove={handleMouseMove}
+        onMouseUp={stopPanning}
+        onMouseLeave={stopPanning}
+        className={`overflow-auto p-4 sm:p-6 bg-slate-50/50 ${
+          isFullscreen ? 'flex-1' : 'max-h-[70vh]'
+        } ${isPanning ? 'cursor-grabbing select-none' : 'cursor-grab'}`}
+      >
         {svg ? (
           <div
-            className="transition-transform origin-top duration-150 [&_svg]:max-w-full [&_svg]:h-auto"
-            style={{ transform: `scale(${zoom})`, transformOrigin: 'top center' }}
+            style={{ width: `${scaledWidth}px`, height: `${scaledHeight}px` }}
+            className="mx-auto [&_svg]:w-full [&_svg]:h-full [&_svg]:max-w-none"
             dangerouslySetInnerHTML={{ __html: svg }}
           />
         ) : (
-          <div className="py-10 text-xs font-semibold text-slate-400">
+          <div className="py-10 text-center text-xs font-semibold text-slate-400">
             Rendering flowchart...
           </div>
         )}

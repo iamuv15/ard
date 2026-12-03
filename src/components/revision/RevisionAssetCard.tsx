@@ -83,6 +83,7 @@ export function RevisionAssetCard({
   const [blurRecall, setBlurRecall] = useState(false)
   const [revealedCells, setRevealedCells] = useState<Set<string>>(() => new Set())
   const [drilling, setDrilling] = useState(false)
+  const [drillCount, setDrillCount] = useState<number>(10)
   const [drillError, setDrillError] = useState<string | null>(null)
 
   const tableMode = isTableAsset(asset)
@@ -109,14 +110,16 @@ export function RevisionAssetCard({
     setDrilling(true)
     setDrillError(null)
     try {
-      const searchTerms = [asset.title, asset.topic, ...(asset.keywords || []).slice(0, 6)]
-        .filter(Boolean)
-        .join(' ')
-
-      const res = await fetch(`/ard/api/chapters/${chapterId}/custom-ai-quiz`, {
+      const res = await fetch(`/ard/api/chapters/${chapterId}/revision/drill`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: searchTerms }),
+        body: JSON.stringify({
+          assetId: asset.id,
+          count: drillCount,
+          title: asset.title,
+          topic: asset.topic,
+          keywords: asset.keywords || [],
+        }),
       })
       const data = await res.json()
 
@@ -127,9 +130,9 @@ export function RevisionAssetCard({
 
       const key = `rev_${asset.id}_${Date.now()}`
       const payload = {
-        ids: data.matchedIds.slice(0, 10),
-        title: `Drill: ${asset.title}`,
-        limit: '10',
+        ids: data.matchedIds,
+        title: data.title || `Drill (${data.matchedIds.length}Q): ${asset.title}`,
+        limit: String(data.matchedIds.length),
         order: 'shuffle',
       }
       localStorage.setItem(`custom_quiz_${key}`, JSON.stringify(payload))
@@ -198,16 +201,31 @@ export function RevisionAssetCard({
           )}
 
           {!isAdminPreview && (
-            <button
-              type="button"
-              onClick={handleDrillMcqs}
-              disabled={drilling}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs transition-all cursor-pointer disabled:opacity-60"
-              title="Practice 10 MCQs from this chapter matching this topic"
-            >
-              {drilling ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Zap className="w-3.5 h-3.5" />}
-              <span>Drill 10 MCQs</span>
-            </button>
+            <div className="inline-flex items-center rounded-xl bg-emerald-600 shadow-2xs overflow-hidden">
+              <select
+                value={drillCount}
+                onChange={e => setDrillCount(Number(e.target.value))}
+                disabled={drilling}
+                className="bg-emerald-700/90 text-white text-xs font-extrabold pl-2.5 pr-1.5 py-1.5 border-r border-emerald-500/60 focus:outline-none cursor-pointer"
+                title="Choose how many mixed non-repeating MCQs to drill"
+              >
+                <option value={10}>10Q</option>
+                <option value={20}>20Q</option>
+                <option value={30}>30Q</option>
+                <option value={40}>40Q</option>
+                <option value={50}>50Q</option>
+              </select>
+              <button
+                type="button"
+                onClick={handleDrillMcqs}
+                disabled={drilling}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-emerald-700 transition-colors cursor-pointer disabled:opacity-60"
+                title="Practice mixed non-repeating MCQs with spaced repetition for wrong answers"
+              >
+                {drilling ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Zap className="w-3.5 h-3.5" />}
+                <span>Drill {drillCount} MCQs</span>
+              </button>
+            </div>
           )}
         </div>
       </div>

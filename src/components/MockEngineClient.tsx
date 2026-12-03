@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { X, Pause, Flag, Trash2, ChevronLeft, ChevronRight, Bookmark } from 'lucide-react'
 import { ReportQuestionButton } from '@/components/ReportQuestionButton'
 import { AdminDeleteQuestionButton } from '@/components/admin/AdminDeleteQuestionButton'
+import { AdminSendToSheetButton } from '@/components/admin/AdminSendToSheetButton'
 import { sanitizeQuestionText } from '@/lib/sanitizeQuestion'
 
 
@@ -301,6 +302,7 @@ export default function MockEngineClient({ quizId, quizName, questions, userName
               <h2 className="text-sm font-bold text-gray-500">Q. {currentIndex + 1} of {questions.length}</h2>
               <div className="flex items-center gap-2">
                 <ReportQuestionButton key={currentQ.id} questionId={currentQ.id} />
+                <AdminSendToSheetButton key={`sheet-${currentQ.id}`} questionId={currentQ.id} />
                 <AdminDeleteQuestionButton
                   key={`del-${currentQ.id}`}
                   questionId={currentQ.id}

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import Link from 'next/link'
 import {
   ArrowLeft,
@@ -34,6 +34,7 @@ import {
   Lock,
   Unlock,
   BarChart3,
+  ShieldCheck,
 } from 'lucide-react'
 import {
   RevisionAssetCard,
@@ -249,6 +250,14 @@ export function AdminRevisionStudio({
   const [selectedAuditColIds, setSelectedAuditColIds] = useState<Set<string>>(() => new Set())
   const [selectedAuditRowIds, setSelectedAuditRowIds] = useState<Set<string>>(() => new Set())
   const [selectedAuditFactIds, setSelectedAuditFactIds] = useState<Set<string>>(() => new Set())
+  const [deepVerifying, setDeepVerifying] = useState(false)
+  const [verifyProgress, setVerifyProgress] = useState<{
+    batchIdx: number
+    totalBatches: number
+    totalMatchedMcqs: number
+    cooldownSeconds: number
+  } | null>(null)
+  const verifyAbortRef = useRef(false)
 
   const reorderTableColumn = (fromIdx: number, toIdx: number) => {
     if (!draft || draft.assetType === 'FLOWCHART' || fromIdx === toIdx) return
@@ -753,6 +762,145 @@ export function AdminRevisionStudio({
     setPreviousDraft(null)
     setRefineSummary('Reverted last AI edit.')
     setRefineError(null)
+  }
+
+  const handleDeepVerifyTable = async () => {
+    if (!draft || deepVerifying) return
+    setDeepVerifying(true)
+    verifyAbortRef.current = false
+    setRefineError(null)
+    setRefineSummary(null)
+    setVerifyProgress(null)
+
+    try {
+      const prepRes = await fetch(`/ard/api/admin/chapters/${chapter.id}/revision/verify-table`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'PREPARE',
+          draft: buildDraftPayloadForApi(draft),
+        }),
+      })
+      const prepData = await prepRes.json()
+      if (!prepRes.ok || !Array.isArray(prepData.batches)) {
+        setRefineError(prepData.error || 'Failed to prepare MCQ verification batches')
+        return
+      }
+
+      const batches: number[][] = prepData.batches
+      const totalMatchedMcqs: number = prepData.totalMatchedMcqs || 0
+      if (batches.length === 0) {
+        setRefineError('No MCQs found in this chapter to verify against.')
+        return
+      }
+
+      const colMap = new Map<string, { id: string; columnName: string; reason: string; questionCount: number }>()
+      const rowMap = new Map<string, { id: string; rowLabel: string; reason: string; questionCount: number }>()
+      const factMap = new Map<string, { id: string; title: string; detail: string; questionCount: number }>()
+      let colSeq = 0
+      let rowSeq = 0
+      let factSeq = 0
+
+      for (let i = 0; i < batches.length; i++) {
+        if (verifyAbortRef.current) break
+
+        setVerifyProgress({
+          batchIdx: i + 1,
+          totalBatches: batches.length,
+          totalMatchedMcqs,
+          cooldownSeconds: 0,
+        })
+
+        const bRes = await fetch(`/ard/api/admin/chapters/${chapter.id}/revision/verify-table`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'VERIFY_BATCH',
+            draft: buildDraftPayloadForApi(draft),
+            questionIds: batches[i],
+          }),
+        })
+
+        if (bRes.ok) {
+          const bData = await bRes.json()
+          for (const c of bData.missingColumns || []) {
+            const name = String(c.columnName || '').trim()
+            if (!name) continue
+            const k = name.toLowerCase()
+            if (!colMap.has(k)) {
+              colSeq += 1
+              colMap.set(k, {
+                id: `dvc_${colSeq}`,
+                columnName: name,
+                reason: String(c.reason || ''),
+                questionCount: Array.isArray(c.questionIds) ? c.questionIds.length : 1,
+              })
+            }
+          }
+          for (const r of bData.missingRows || []) {
+            const label = String(r.rowLabel || '').trim()
+            if (!label) continue
+            const k = label.toLowerCase()
+            if (!rowMap.has(k)) {
+              rowSeq += 1
+              rowMap.set(k, {
+                id: `dvr_${rowSeq}`,
+                rowLabel: label,
+                reason: String(r.reason || ''),
+                questionCount: Array.isArray(r.questionIds) ? r.questionIds.length : 1,
+              })
+            }
+          }
+          for (const f of bData.missingFacts || []) {
+            const title = String(f.title || '').trim()
+            const detail = String(f.detail || '').trim()
+            if (!title || !detail) continue
+            const k = title.toLowerCase()
+            if (!factMap.has(k)) {
+              factSeq += 1
+              factMap.set(k, {
+                id: `dvf_${factSeq}`,
+                title,
+                detail,
+                questionCount: Array.isArray(f.questionIds) ? f.questionIds.length : 1,
+              })
+            }
+          }
+
+          const liveCols = Array.from(colMap.values())
+          const liveRows = Array.from(rowMap.values())
+          const liveFacts = Array.from(factMap.values())
+          setAuditResult({
+            coverageSummary: `Deep-verified ${Math.min((i + 1) * 20, totalMatchedMcqs)} / ${totalMatchedMcqs} matching MCQs (Batch ${i + 1}/${batches.length}). Review & uncheck any unneeded items before merging.`,
+            missingColumns: liveCols,
+            missingRows: liveRows,
+            missingFacts: liveFacts,
+          })
+          setSelectedAuditColIds(new Set(liveCols.map(c => c.id)))
+          setSelectedAuditRowIds(new Set(liveRows.map(r => r.id)))
+          setSelectedAuditFactIds(new Set(liveFacts.map(f => f.id)))
+        }
+
+        // 11-second cooldown between API calls to stay safely within free-tier rate limits
+        if (i < batches.length - 1 && !verifyAbortRef.current) {
+          for (let sec = 11; sec >= 1; sec--) {
+            if (verifyAbortRef.current) break
+            setVerifyProgress({
+              batchIdx: i + 1,
+              totalBatches: batches.length,
+              totalMatchedMcqs,
+              cooldownSeconds: sec,
+            })
+            await new Promise(r => setTimeout(r, 1000))
+          }
+        }
+      }
+    } catch {
+      setRefineError('Network error during batched MCQ verification.')
+    } finally {
+      setDeepVerifying(false)
+      setVerifyProgress(null)
+    }
   }
 
   const handleSaveDraft = async (publish: boolean) => {
@@ -1767,19 +1915,67 @@ export function AdminRevisionStudio({
                   <button
                     type="button"
                     onClick={handleAuditGaps}
-                    disabled={auditing || refining}
+                    disabled={auditing || refining || deepVerifying}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold cursor-pointer disabled:opacity-50"
-                    title="Compare this table against ALL chapter MCQs to find missing rows, columns, or tested facts"
+                    title="Quick audit against cached Chapter Knowledge Ledger"
                   >
                     {auditing ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
                     ) : (
                       <BarChart3 className="w-3.5 h-3.5" />
                     )}
-                    <span>{auditing ? 'Auditing Quizzes...' : 'Audit vs. All Quizzes'}</span>
+                    <span>{auditing ? 'Auditing...' : 'Quick Audit'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleDeepVerifyTable}
+                    disabled={deepVerifying || refining || auditing}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold cursor-pointer disabled:opacity-50"
+                    title="Exhaustively verify EVERY matching MCQ in 20Q micro-batches with 11s cooldown between free API calls; lets you approve/remove before merging"
+                  >
+                    {deepVerifying ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                    )}
+                    <span>{deepVerifying ? 'Deep Verifying...' : 'Deep Verify (20Q Batches)'}</span>
                   </button>
                 </div>
               </div>
+
+              {deepVerifying && verifyProgress && (
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-amber-900">
+                    <span>
+                      Batch {verifyProgress.batchIdx} / {verifyProgress.totalBatches} ({verifyProgress.totalMatchedMcqs} matching MCQs)
+                      {verifyProgress.cooldownSeconds > 0
+                        ? ` • Free API rate-limit cooldown: ${verifyProgress.cooldownSeconds}s`
+                        : ' • Auditing 20 full MCQs...'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        verifyAbortRef.current = true
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-white border border-amber-300 hover:bg-amber-100 text-[11px] font-extrabold text-amber-900 cursor-pointer"
+                    >
+                      Stop &amp; Review Found Items
+                    </button>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-amber-200/70 overflow-hidden">
+                    <div
+                      className="h-full bg-amber-600 transition-all duration-300"
+                      style={{
+                        width: `${Math.min(
+                          100,
+                          Math.round((verifyProgress.batchIdx / Math.max(verifyProgress.totalBatches, 1)) * 100)
+                        )}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
 
               <div className="flex flex-col sm:flex-row gap-2">
                 <input

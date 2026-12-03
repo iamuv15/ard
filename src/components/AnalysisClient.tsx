@@ -24,6 +24,7 @@ import { ReportQuestionButton } from '@/components/ReportQuestionButton'
 import { FormattedExplanation } from '@/components/FormattedExplanation'
 import { SimplifyExplanationButton } from '@/components/SimplifyExplanationButton'
 import { AdminReEnrichButton } from '@/components/admin/AdminReEnrichButton'
+import { AdminSendToSheetButton } from '@/components/admin/AdminSendToSheetButton'
 import { sanitizeQuestionText } from '@/lib/sanitizeQuestion'
 import { triggerGlobalSearch } from '@/components/concepts/GlobalConceptSearch'
 
@@ -451,6 +452,7 @@ export default function AnalysisClient({ quizId, quizName, chapterId, chapterNam
 
                     <div className="flex items-center gap-2">
                       <ReportQuestionButton key={q.id} questionId={q.id} />
+                      <AdminSendToSheetButton key={`sheet-${q.id}`} questionId={q.id} />
                       <div className="relative">
                         <button
                           type="button"

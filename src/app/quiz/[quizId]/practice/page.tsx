@@ -9,6 +9,7 @@ import { FormattedExplanation } from '@/components/FormattedExplanation'
 import { SimplifyExplanationButton } from '@/components/SimplifyExplanationButton'
 import { AdminReEnrichButton } from '@/components/admin/AdminReEnrichButton'
 import { AdminDeleteQuestionButton } from '@/components/admin/AdminDeleteQuestionButton'
+import { AdminSendToSheetButton } from '@/components/admin/AdminSendToSheetButton'
 import { ConceptDossierModal } from '@/components/concepts/ConceptDossierModal'
 import { BookOpen } from 'lucide-react'
 import { sanitizeQuestionText } from '@/lib/sanitizeQuestion'
@@ -494,6 +495,7 @@ Please break down:
                     <span className="text-[10px] bg-white text-indigo-800 px-1.5 py-0.5 rounded font-mono border border-indigo-200/80 shadow-2xs">Alt+G</span>
                   </button>
                   <ReportQuestionButton key={currentQ.id} questionId={currentQ.id} />
+                  <AdminSendToSheetButton key={`sheet-${currentQ.id}`} questionId={currentQ.id} />
                   <AdminDeleteQuestionButton
                     key={`del-${currentQ.id}`}
                     questionId={currentQ.id}
