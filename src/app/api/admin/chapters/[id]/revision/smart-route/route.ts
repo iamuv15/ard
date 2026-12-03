@@ -230,6 +230,7 @@ ROUTING RULES (3 Tiers):
 1. **updatesToExisting (Tier 1)**: If a fact fits an existing TABLE/COMPARISON/MATRIX sheet, update that sheet's \`payloadJson\` cleanly:
    - You MUST add a **new column** (and populate it for existing rows) OR a **new row** if the fact introduces a new attribute/entity that doesn't fit existing columns!
    - Keep all existing untouched rows/columns intact. Wrap critical terms/numbers in \`**bold**\`.
+- NEVER include raw question IDs (like "Q#1022", "+ Q#1132", or "(Q#1129)") inside \`payloadJson\` cells or \`importantFacts\`.
 2. **newTables (Tier 2)**: If approved facts do NOT fit any existing master sheet AND form a structured topic, create a crisp new TABLE/COMPARISON/MATRIX sheet (include related exam facts so the table is rich, without duplicating anything already in existing master sheets).
 3. **importantFacts (Tier 3)**: If an approved fact is small and atomic (cannot have its own table and doesn't fit an existing table), route it to \`importantFacts\` for the end-of-chapter **"Important Facts to Remember"** list!
 

@@ -140,6 +140,12 @@ Output STRICT JSON ONLY:
 - Scan content.rows for any empty strings "" (blank cells in newly added rows or newly added columns).
 - Populate ONLY those empty "" cells accurately using the Chapter Quiz Knowledge Ledger, Raw MCQs, and ICAR/NABARD reference facts.
 - NEVER modify, rewrite, or delete any cell that already has non-empty text! Keep column headers and existing rows identical.`
+    } else if (mode === 'FORMAT_POLISH') {
+      modeDirective = `MODE: FORMAT_AND_POLISH_CELLS (100% LOCKED STRUCTURE)
+- Do NOT add, remove, rename, or reorder ANY columns or rows. Exact same columns and rows!
+- Strip ALL raw question ID citations (like "Q#1022", "+ Q#1132", "(Q#1129)", "[Q#1131]").
+- Rewrite verbose run-on or parenthetical cell text into crisp, easy-to-skim points separated by "; " (e.g. "**6–8 months**; Optimal mating: **10–15 mos** (does); First kidding: **15–20 mos**").
+- Preserve all facts, numbers, and **bold** highlights.`
     } else if (mode === 'APPLY_AUDIT_ITEMS') {
       const additions = body.auditAdditions as {
         columns?: Array<{ columnName: string; reason?: string }>
@@ -179,6 +185,7 @@ ${modeDirective}
 
 RULES:
 - NEVER include "Exam Trap", "Common Mistake", or long prose walls.
+- NEVER include raw question IDs like "Q#1022", "+ Q#1132", or "(Q#1129)" inside table cells, keyTakeaway, or notes.
 - Keep cells crisp (2-14 words). Preserve or apply **...** around high-priority bold terms/numbers in table cells, keyTakeaway, and notes (use <b>...</b> inside Mermaid labels).
 - Keep the exact JSON schema:
 {

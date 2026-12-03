@@ -77,13 +77,13 @@ function ExpandableCellContent({
 }) {
   const [expanded, setExpanded] = useState(false)
   const [isOverflowing, setIsOverflowing] = useState(false)
-  const contentRef = useRef<HTMLSpanElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const el = contentRef.current
     if (!el || expanded) return
     const check = () => {
-      setIsOverflowing(el.scrollHeight > el.clientHeight + 2)
+      setIsOverflowing(el.scrollHeight > el.clientHeight + 8)
     }
     check()
     const observer = new ResizeObserver(check)
@@ -93,18 +93,31 @@ function ExpandableCellContent({
 
   return (
     <div className="space-y-1">
-      <span
+      <div
         ref={contentRef}
-        className={`block transition-all duration-150 ${
-          expanded ? '' : 'line-clamp-3'
+        className={`transition-all duration-150 ${
+          expanded ? 'block' : 'line-clamp-3'
         } ${
           shouldBlur
             ? 'blur-[6px] opacity-60 group-hover:blur-none group-hover:opacity-100 bg-slate-200/70 rounded px-1'
             : ''
         }`}
       >
-        {renderHighlightedText(text)}
-      </span>
+        {text.includes(';') || text.includes('•') ? (
+          text
+            .split(/\s*[;•]\s*/)
+            .map(s => s.trim())
+            .filter(Boolean)
+            .map((part, idx) => (
+              <div key={idx} className={idx > 0 ? 'mt-0.5' : ''}>
+                {idx > 0 ? '• ' : ''}
+                {renderHighlightedText(part)}
+              </div>
+            ))
+        ) : (
+          renderHighlightedText(text)
+        )}
+      </div>
       {!shouldBlur && (isOverflowing || expanded) && (
         <button
           type="button"

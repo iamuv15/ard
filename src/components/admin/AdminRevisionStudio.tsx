@@ -122,6 +122,39 @@ type AuditGapResult = {
   missingFacts: Array<{ id: string; title: string; detail: string; questionCount?: number }>
 }
 
+function stripQuestionCitations(text: string): string {
+  if (!text) return text
+  return text
+    .replace(/\s*\(\s*Q#\d+(?:\s*,\s*Q#\d+)*\s*\)/gi, '')
+    .replace(/\s*\[\s*Q#\d+(?:\s*,\s*Q#\d+)*\s*\]/gi, '')
+    .replace(/(?:\s*\+\s*|\s*,\s*|\s*;\s*|\s+)Q#\d+(?:\s*,\s*Q#\d+)*/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+}
+
+function cleanContentQNumbers(
+  content: TableRevisionContent | FlowchartRevisionContent
+): TableRevisionContent | FlowchartRevisionContent {
+  const rec = content as Record<string, unknown>
+  if (Array.isArray(rec.rows)) {
+    const tbl = content as TableRevisionContent
+    return {
+      ...tbl,
+      columns: (tbl.columns || []).map(c => stripQuestionCitations(c)),
+      rows: (tbl.rows || []).map(r => r.map(cell => stripQuestionCitations(cell))),
+      keyTakeaway: tbl.keyTakeaway ? stripQuestionCitations(tbl.keyTakeaway) : tbl.keyTakeaway,
+      notes: tbl.notes ? stripQuestionCitations(tbl.notes) : tbl.notes,
+    }
+  }
+  const fl = content as FlowchartRevisionContent
+  return {
+    ...fl,
+    mermaidCode: stripQuestionCitations(fl.mermaidCode || ''),
+    keyTakeaway: fl.keyTakeaway ? stripQuestionCitations(fl.keyTakeaway) : fl.keyTakeaway,
+    legend: fl.legend ? stripQuestionCitations(fl.legend) : fl.legend,
+  }
+}
+
 type DraftAsset = {
   id?: number
   topic: string
@@ -674,7 +707,7 @@ export function AdminRevisionStudio({
   })
 
   const runSurgicalRefine = async (
-    mode: 'INSTRUCTION' | 'ENRICH_SYNONYMS' | 'FILL_BLANKS' | 'APPLY_AUDIT_ITEMS'
+    mode: 'INSTRUCTION' | 'ENRICH_SYNONYMS' | 'FILL_BLANKS' | 'APPLY_AUDIT_ITEMS' | 'FORMAT_POLISH'
   ) => {
     if (!draft) return
     if (mode === 'INSTRUCTION' && refineInstruction.trim().length < 2) {
@@ -851,6 +884,49 @@ export function AdminRevisionStudio({
     setPreviousDraft(null)
     setRefineSummary('Reverted last AI edit.')
     setRefineError(null)
+  }
+
+  const handleCleanDraftQNumbers = () => {
+    if (!draft) return
+    setPreviousDraft(JSON.parse(JSON.stringify(draft)))
+    setDraft({
+      ...draft,
+      content: cleanContentQNumbers(draft.content),
+    })
+    setRefineSummary('Removed all Q# question number citations from this draft.')
+    setRefineError(null)
+  }
+
+  const [cleaningAllQ, setCleaningAllQ] = useState(false)
+  const handleCleanAllSheetsQNumbers = async () => {
+    if (cleaningAllQ || assets.length === 0) return
+    setCleaningAllQ(true)
+    try {
+      let updatedCount = 0
+      for (const a of assets) {
+        const beforeStr = JSON.stringify(a.content)
+        const cleaned = cleanContentQNumbers(
+          a.content as TableRevisionContent | FlowchartRevisionContent
+        )
+        const afterStr = JSON.stringify(cleaned)
+        if (beforeStr !== afterStr) {
+          await fetch(`/ard/api/chapters/${chapter.id}/revision`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: a.id, content: cleaned }),
+          })
+          updatedCount += 1
+        }
+      }
+      await refreshAssets()
+      setSaveMessage(
+        updatedCount > 0
+          ? `Cleaned Q# numbers from ${updatedCount} saved sheet${updatedCount > 1 ? 's' : ''}!`
+          : 'No Q# numbers found in any saved sheets.'
+      )
+    } finally {
+      setCleaningAllQ(false)
+    }
   }
 
   const handleDeepVerifyTable = async () => {
@@ -2352,6 +2428,29 @@ export function AdminRevisionStudio({
 
                   <button
                     type="button"
+                    onClick={handleCleanDraftQNumbers}
+                    disabled={refining || auditing || deepVerifying}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-xs font-extrabold text-slate-700 cursor-pointer disabled:opacity-50"
+                    title="Instantly strip Q#1022 / (Q#1129) citations from this draft"
+                  >
+                    <span>Clean Q# Tags</span>
+                  </button>
+
+                  {isDraftTable && (
+                    <button
+                      type="button"
+                      onClick={() => runSurgicalRefine('FORMAT_POLISH')}
+                      disabled={refining || auditing || deepVerifying}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-emerald-200 hover:bg-emerald-50 text-xs font-extrabold text-emerald-800 cursor-pointer disabled:opacity-50"
+                      title="Format dense cells into crisp semicolon-separated lines & strip Q# numbers"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>Format &amp; Polish</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
                     onClick={handleAuditGaps}
                     disabled={auditing || refining || deepVerifying}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold cursor-pointer disabled:opacity-50"
@@ -3055,10 +3154,22 @@ export function AdminRevisionStudio({
 
         {/* 4. Existing Chapter Assets List */}
         <section className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-extrabold text-slate-900">
               Chapter Quick Revision Sheets ({assets.length})
             </h2>
+            {assets.length > 0 && (
+              <button
+                type="button"
+                onClick={handleCleanAllSheetsQNumbers}
+                disabled={cleaningAllQ}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer disabled:opacity-50"
+                title="Remove Q#1022 citations from all saved tables & Important Facts to Remember"
+              >
+                {cleaningAllQ ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+                <span>{cleaningAllQ ? 'Cleaning...' : 'Clean All Q# Tags'}</span>
+              </button>
+            )}
           </div>
 
           {assets.length === 0 ? (
