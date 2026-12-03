@@ -259,6 +259,33 @@ export function AdminRevisionStudio({
   } | null>(null)
   const verifyAbortRef = useRef(false)
 
+  // Chapter-Wide Smart Knowledge Router state
+  const [smartScanning, setSmartScanning] = useState(false)
+  const [smartScanProgress, setSmartScanProgress] = useState<{
+    batchIdx: number
+    totalBatches: number
+    totalQuestions: number
+    cooldownSeconds: number
+  } | null>(null)
+  const smartScanAbortRef = useRef(false)
+  const [uncoveredFacts, setUncoveredFacts] = useState<
+    Array<{
+      id: string
+      title: string
+      detail: string
+      suggestedTier: string
+      targetSheetTitle: string
+      questionCount: number
+    }>
+  >([])
+  const [selectedSmartFactIds, setSelectedSmartFactIds] = useState<Set<string>>(() => new Set())
+  const [smartRouting, setSmartRouting] = useState(false)
+  const [smartRouteStatus, setSmartRouteStatus] = useState<string | null>(null)
+  const [smartRouteActions, setSmartRouteActions] = useState<
+    Array<{ tier: string; sheetTitle: string; summary: string }>
+  >([])
+  const [smartError, setSmartError] = useState<string | null>(null)
+
   const reorderTableColumn = (fromIdx: number, toIdx: number) => {
     if (!draft || draft.assetType === 'FLOWCHART' || fromIdx === toIdx) return
     const tbl = draft.content as TableRevisionContent
@@ -660,20 +687,83 @@ export function AdminRevisionStudio({
     setRefineSummary(null)
 
     try {
-      const auditAdditions =
-        mode === 'APPLY_AUDIT_ITEMS' && auditResult
-          ? {
-              columns: (auditResult.missingColumns || []).filter(c =>
-                selectedAuditColIds.has(c.id)
-              ),
-              rows: (auditResult.missingRows || []).filter(r =>
-                selectedAuditRowIds.has(r.id)
-              ),
-              facts: (auditResult.missingFacts || []).filter(f =>
-                selectedAuditFactIds.has(f.id)
-              ),
-            }
-          : undefined
+      if (mode === 'APPLY_AUDIT_ITEMS' && auditResult) {
+        const cols = (auditResult.missingColumns || []).filter(c => selectedAuditColIds.has(c.id))
+        const rows = (auditResult.missingRows || []).filter(r => selectedAuditRowIds.has(r.id))
+        const facts = (auditResult.missingFacts || []).filter(f => selectedAuditFactIds.has(f.id))
+
+        type TaggedItem =
+          | { kind: 'col'; item: (typeof cols)[number] }
+          | { kind: 'row'; item: (typeof rows)[number] }
+          | { kind: 'fact'; item: (typeof facts)[number] }
+
+        const allItems: TaggedItem[] = [
+          ...cols.map(item => ({ kind: 'col' as const, item })),
+          ...rows.map(item => ({ kind: 'row' as const, item })),
+          ...facts.map(item => ({ kind: 'fact' as const, item })),
+        ]
+
+        const CHUNK = 6
+        let workingDraft = draft
+        setPreviousDraft(JSON.parse(JSON.stringify(draft)))
+        const summaries: string[] = []
+
+        for (let i = 0; i < allItems.length; i += CHUNK) {
+          const slice = allItems.slice(i, i + CHUNK)
+          const chunkAdditions = {
+            columns: slice.filter(x => x.kind === 'col').map(x => x.item),
+            rows: slice.filter(x => x.kind === 'row').map(x => x.item),
+            facts: slice.filter(x => x.kind === 'fact').map(x => x.item),
+          }
+
+          setRefineSummary(
+            `Merging chunk ${Math.floor(i / CHUNK) + 1} / ${Math.ceil(allItems.length / CHUNK)} (${Math.min(i + CHUNK, allItems.length)}/${allItems.length} items)...`
+          )
+
+          const res = await fetch(`/ard/api/admin/chapters/${chapter.id}/revision/refine`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              mode: 'APPLY_AUDIT_ITEMS',
+              draft: buildDraftPayloadForApi(workingDraft),
+              auditAdditions: chunkAdditions,
+            }),
+          })
+          const data = await res.json()
+          if (!res.ok || !data.draft) {
+            setRefineError(data.error || 'AI refinement failed on a chunk')
+            return
+          }
+
+          const updated = data.draft
+          const assetType = (['TABLE', 'COMPARISON', 'MATRIX', 'FLOWCHART'].includes(
+            String(updated.assetType || '').toUpperCase()
+          )
+            ? String(updated.assetType).toUpperCase()
+            : workingDraft.assetType) as DraftAsset['assetType']
+
+          workingDraft = {
+            ...workingDraft,
+            title: String(updated.title || workingDraft.title),
+            subtitle: String(updated.subtitle ?? workingDraft.subtitle),
+            topic: String(updated.topic || workingDraft.topic),
+            assetType,
+            keywordsText: Array.isArray(updated.keywords)
+              ? updated.keywords.join(', ')
+              : workingDraft.keywordsText,
+            content: updated.content || workingDraft.content,
+          }
+          setDraft(workingDraft)
+          if (data.changeSummary) summaries.push(data.changeSummary)
+        }
+
+        setRefineSummary(
+          `Merged all ${allItems.length} selected items cleanly. ${summaries[summaries.length - 1] || ''}`
+        )
+        setAuditResult(null)
+        refreshLedgerStatus()
+        return
+      }
 
       const res = await fetch(`/ard/api/admin/chapters/${chapter.id}/revision/refine`, {
         method: 'POST',
@@ -683,7 +773,6 @@ export function AdminRevisionStudio({
           draft: buildDraftPayloadForApi(draft),
           instruction: refineInstruction.trim(),
           lockStructure,
-          auditAdditions,
         }),
       })
       const data = await res.json()
@@ -900,6 +989,164 @@ export function AdminRevisionStudio({
     } finally {
       setDeepVerifying(false)
       setVerifyProgress(null)
+    }
+  }
+
+  const handleSmartScanChapter = async () => {
+    if (smartScanning) return
+    setSmartScanning(true)
+    smartScanAbortRef.current = false
+    setSmartError(null)
+    setSmartRouteActions([])
+    setSmartRouteStatus(null)
+    setUncoveredFacts([])
+    setSelectedSmartFactIds(new Set())
+
+    try {
+      const prepRes = await fetch(`/ard/api/admin/chapters/${chapter.id}/revision/smart-route`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'PREPARE' }),
+      })
+      const prepData = await prepRes.json()
+      if (!prepRes.ok || !Array.isArray(prepData.batches)) {
+        setSmartError(prepData.error || 'Failed to prepare chapter scan')
+        return
+      }
+
+      const batches: number[][] = prepData.batches
+      const totalQuestions: number = prepData.totalQuestions || 0
+      if (batches.length === 0) {
+        setSmartError('No MCQs found in this chapter.')
+        return
+      }
+
+      const factMap = new Map<
+        string,
+        {
+          id: string
+          title: string
+          detail: string
+          suggestedTier: string
+          targetSheetTitle: string
+          questionCount: number
+        }
+      >()
+      let seq = 0
+
+      for (let i = 0; i < batches.length; i++) {
+        if (smartScanAbortRef.current) break
+
+        setSmartScanProgress({
+          batchIdx: i + 1,
+          totalBatches: batches.length,
+          totalQuestions,
+          cooldownSeconds: 0,
+        })
+
+        const bRes = await fetch(`/ard/api/admin/chapters/${chapter.id}/revision/smart-route`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'SCAN_BATCH',
+            questionIds: batches[i],
+          }),
+        })
+
+        if (bRes.ok) {
+          const bData = await bRes.json()
+          for (const f of bData.uncoveredFacts || []) {
+            const title = String(f.title || '').trim()
+            const detail = String(f.detail || '').trim()
+            if (!title || !detail) continue
+            const k = title.toLowerCase()
+            if (!factMap.has(k)) {
+              seq += 1
+              factMap.set(k, {
+                id: `sf_${seq}`,
+                title,
+                detail,
+                suggestedTier: String(f.suggestedTier || 'EXISTING_TABLE'),
+                targetSheetTitle: String(f.targetSheetTitle || ''),
+                questionCount: Array.isArray(f.questionIds) ? f.questionIds.length : 1,
+              })
+            }
+          }
+
+          const live = Array.from(factMap.values())
+          setUncoveredFacts(live)
+          setSelectedSmartFactIds(new Set(live.map(x => x.id)))
+        }
+
+        if (i < batches.length - 1 && !smartScanAbortRef.current) {
+          for (let sec = 11; sec >= 1; sec--) {
+            if (smartScanAbortRef.current) break
+            setSmartScanProgress({
+              batchIdx: i + 1,
+              totalBatches: batches.length,
+              totalQuestions,
+              cooldownSeconds: sec,
+            })
+            await new Promise(r => setTimeout(r, 1000))
+          }
+        }
+      }
+    } catch {
+      setSmartError('Network error during chapter-wide MCQ scan.')
+    } finally {
+      setSmartScanning(false)
+      setSmartScanProgress(null)
+    }
+  }
+
+  const handleSmartRouteSelected = async () => {
+    const selected = uncoveredFacts.filter(f => selectedSmartFactIds.has(f.id))
+    if (selected.length === 0 || smartRouting) return
+
+    setSmartRouting(true)
+    setSmartError(null)
+    setSmartRouteActions([])
+
+    try {
+      const CHUNK = 6
+      const allActions: Array<{ tier: string; sheetTitle: string; summary: string }> = []
+
+      for (let i = 0; i < selected.length; i += CHUNK) {
+        const slice = selected.slice(i, i + CHUNK)
+        setSmartRouteStatus(
+          `Routing chunk ${Math.floor(i / CHUNK) + 1} / ${Math.ceil(selected.length / CHUNK)} (${Math.min(
+            i + CHUNK,
+            selected.length
+          )}/${selected.length} facts)...`
+        )
+
+        const res = await fetch(`/ard/api/admin/chapters/${chapter.id}/revision/smart-route`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'ROUTE_BATCH',
+            approvedFacts: slice,
+          }),
+        })
+        const data = await res.json()
+        if (!res.ok) {
+          setSmartError(data.error || 'Failed while routing a chunk of facts.')
+          return
+        }
+        if (Array.isArray(data.actionsTaken)) {
+          allActions.push(...data.actionsTaken)
+        }
+      }
+
+      setSmartRouteActions(allActions)
+      setSmartRouteStatus(`Placed all ${selected.length} approved facts cleanly!`)
+      setUncoveredFacts([])
+      setSelectedSmartFactIds(new Set())
+      await refreshAssets()
+    } catch {
+      setSmartError('Network error while routing approved facts.')
+    } finally {
+      setSmartRouting(false)
     }
   }
 
@@ -1150,6 +1397,197 @@ export function AdminRevisionStudio({
             <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700 flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{scanError}</span>
+            </div>
+          )}
+        </section>
+
+        {/* 0.5 Chapter-Wide Uncovered Facts Finder & 3-Tier Smart Router */}
+        <section className="bg-white rounded-2xl border border-amber-200/90 shadow-xs p-4 sm:p-5 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase bg-amber-50 text-amber-800 border border-amber-200">
+                <ShieldCheck className="w-3 h-3" />
+                <span>20Q Batched Audit • 3-Tier Smart Placement</span>
+              </div>
+              <h2 className="text-sm font-extrabold text-slate-900">
+                Find Uncovered Facts Across All Quizzes &amp; Route to Tables / Important Facts
+              </h2>
+              <p className="text-xs text-slate-600">
+                Audits every MCQ against all existing master sheets, lets you select what to keep, and routes each item in chunks into existing tables (adding rows/columns), new tables, or <strong>Important Facts to Remember</strong>.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleSmartScanChapter}
+              disabled={smartScanning || smartRouting || ledgerStatus.currentQuestionCount === 0}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold shadow-xs transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+            >
+              {smartScanning ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>Scanning 20Q Batches...</span>
+                </>
+              ) : (
+                <>
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>Scan All MCQs vs. All Sheets</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          {smartScanning && smartScanProgress && (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-amber-900">
+                <span>
+                  Batch {smartScanProgress.batchIdx} / {smartScanProgress.totalBatches} ({smartScanProgress.totalQuestions} MCQs)
+                  {smartScanProgress.cooldownSeconds > 0
+                    ? ` • Free API cooldown: ${smartScanProgress.cooldownSeconds}s`
+                    : ' • Comparing 20 full MCQs against all sheets...'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    smartScanAbortRef.current = true
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-white border border-amber-300 hover:bg-amber-100 text-[11px] font-extrabold text-amber-900 cursor-pointer"
+                >
+                  Stop &amp; Review Found Items
+                </button>
+              </div>
+              <div className="h-1.5 rounded-full bg-amber-200/70 overflow-hidden">
+                <div
+                  className="h-full bg-amber-600 transition-all duration-300"
+                  style={{
+                    width: `${Math.min(
+                      100,
+                      Math.round(
+                        (smartScanProgress.batchIdx / Math.max(smartScanProgress.totalBatches, 1)) * 100
+                      )
+                    )}%`,
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
+          {smartError && (
+            <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{smartError}</span>
+            </div>
+          )}
+
+          {smartRouteStatus && (
+            <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800 flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{smartRouteStatus}</span>
+            </div>
+          )}
+
+          {smartRouteActions.length > 0 && (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3 space-y-1.5">
+              <div className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800">
+                Placement Summary
+              </div>
+              {smartRouteActions.map((act, idx) => (
+                <div key={idx} className="text-xs text-slate-700 flex items-center gap-2">
+                  <span className="px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-white border border-emerald-200 text-emerald-800">
+                    {act.tier}
+                  </span>
+                  <strong className="text-slate-900">{act.sheetTitle}:</strong>
+                  <span>{act.summary}</span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {uncoveredFacts.length > 0 && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50/30 p-3.5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-extrabold text-slate-800">
+                  Uncovered Facts Found ({selectedSmartFactIds.size} / {uncoveredFacts.length} selected)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (selectedSmartFactIds.size === uncoveredFacts.length) {
+                      setSelectedSmartFactIds(new Set())
+                    } else {
+                      setSelectedSmartFactIds(new Set(uncoveredFacts.map(f => f.id)))
+                    }
+                  }}
+                  className="text-xs font-bold text-indigo-700 hover:underline cursor-pointer"
+                >
+                  {selectedSmartFactIds.size === uncoveredFacts.length ? 'Uncheck All' : 'Select All'}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-80 overflow-y-auto pr-1">
+                {uncoveredFacts.map(f => {
+                  const checked = selectedSmartFactIds.has(f.id)
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedSmartFactIds(prev => {
+                          const next = new Set(prev)
+                          if (next.has(f.id)) next.delete(f.id)
+                          else next.add(f.id)
+                          return next
+                        })
+                      }}
+                      className={`text-left p-2.5 rounded-xl border text-xs flex items-start gap-2 cursor-pointer ${
+                        checked
+                          ? 'bg-white border-emerald-400 shadow-2xs'
+                          : 'bg-white/60 border-slate-200 opacity-65'
+                      }`}
+                    >
+                      {checked ? (
+                        <CheckSquare className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                      ) : (
+                        <Square className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                      )}
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-indigo-50 text-indigo-700">
+                            {f.suggestedTier === 'IMPORTANT_FACTS'
+                              ? 'Important Facts'
+                              : f.suggestedTier === 'NEW_TABLE'
+                              ? 'New Table'
+                              : f.targetSheetTitle || 'Existing Table'}
+                          </span>
+                          <span className="font-extrabold text-slate-900">{f.title}</span>
+                        </div>
+                        <p className="text-[11px] text-slate-600">{f.detail}</p>
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={handleSmartRouteSelected}
+                  disabled={smartRouting || selectedSmartFactIds.size === 0}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer disabled:opacity-50"
+                >
+                  {smartRouting ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Routing in Chunks...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Route &amp; Place {selectedSmartFactIds.size} Selected Facts</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
           )}
         </section>

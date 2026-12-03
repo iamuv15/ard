@@ -146,12 +146,15 @@ Output STRICT JSON ONLY:
         rows?: Array<{ rowLabel: string; reason?: string }>
         facts?: Array<{ title: string; detail: string }>
       }
-      modeDirective = `MODE: SURGICAL_MERGE_APPROVED_AUDIT_ITEMS
-- Merge ONLY the admin-approved quiz additions below into the existing draft cleanly, keeping all untouched rows/columns/wording intact:
+      modeDirective = `MODE: SURGICAL_MERGE_APPROVED_AUDIT_ITEMS (ZERO-DROP GUARANTEE)
+- You MUST include EVERY SINGLE approved item below into the draft. Do NOT skip or omit ANY item:
   - Approved New Columns: ${JSON.stringify(additions?.columns || [])}
   - Approved New Rows: ${JSON.stringify(additions?.rows || [])}
-  - Approved Cell Enrichments/Synonyms: ${JSON.stringify(additions?.facts || [])}
-- Fill every newly added column/row cell concisely using the Ledger & Raw MCQs below, and preserve **...** highlights on critical numbers/terms.`
+  - Approved Facts / Keywords / Synonyms: ${JSON.stringify(additions?.facts || [])}
+- CRITICAL COLUMN/ROW ALLOCATION RULE:
+  - If an approved fact does NOT fit into the existing columns, you MUST create a new column (or new row) for it so the information is cleanly structured and visible.
+  - Keep all existing untouched rows, columns, and cell wording intact.
+  - Populate every newly added column/row cell concisely using the Ledger & Raw MCQs below, and wrap critical terms/numbers in **...** highlights.`
     } else {
       if (instruction.length < 2) {
         return NextResponse.json(
