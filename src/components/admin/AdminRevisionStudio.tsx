@@ -23,6 +23,10 @@ import {
   X,
   GripVertical,
   GripHorizontal,
+  Camera,
+  Upload,
+  CheckSquare,
+  Square,
 } from 'lucide-react'
 import {
   RevisionAssetCard,
@@ -38,6 +42,61 @@ type GapRecommendation = {
   priority: 'HIGH' | 'MEDIUM'
   whyHighYield: string
   draftPrompt: string
+}
+
+type ValueAdditionItem = {
+  id: string
+  category: string
+  title: string
+  detail: string
+}
+
+type PhotoAnalysisResult = {
+  extractedTitle: string
+  detectedTopic: string
+  recommendedFormat: 'TABLE' | 'COMPARISON' | 'MATRIX' | 'FLOWCHART'
+  formatReason: string
+  extractedContent: string
+  valueAdditions: ValueAdditionItem[]
+}
+
+async function compressImageFile(
+  file: File
+): Promise<{ dataUrl: string; mimeType: string }> {
+  const objectUrl = URL.createObjectURL(file)
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image()
+      el.onload = () => resolve(el)
+      el.onerror = () => reject(new Error('Failed to load selected image'))
+      el.src = objectUrl
+    })
+
+    const maxDim = 1600
+    let width = img.naturalWidth || img.width
+    let height = img.naturalHeight || img.height
+    if (width > maxDim || height > maxDim) {
+      if (width >= height) {
+        height = Math.round((height * maxDim) / width)
+        width = maxDim
+      } else {
+        width = Math.round((width * maxDim) / height)
+        height = maxDim
+      }
+    }
+
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('Canvas unavailable')
+    ctx.drawImage(img, 0, 0, width, height)
+
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.85)
+    return { dataUrl, mimeType: 'image/jpeg' }
+  } finally {
+    URL.revokeObjectURL(objectUrl)
+  }
 }
 
 type DraftAsset = {
@@ -108,11 +167,22 @@ export function AdminRevisionStudio({
   const [recommendations, setRecommendations] = useState<GapRecommendation[]>([])
 
   // Generator state
+  const [builderMode, setBuilderMode] = useState<'PROMPT' | 'PHOTO'>('PROMPT')
   const [prompt, setPrompt] = useState('')
   const [genType, setGenType] = useState<'AUTO' | 'TABLE' | 'COMPARISON' | 'MATRIX' | 'FLOWCHART'>('AUTO')
   const [genTopic, setGenTopic] = useState<string>(defaultTopic)
   const [generating, setGenerating] = useState(false)
   const [genError, setGenError] = useState<string | null>(null)
+
+  // Photo-to-Revision state
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null)
+  const [photoMimeType, setPhotoMimeType] = useState<string>('image/jpeg')
+  const [photoFocus, setPhotoFocus] = useState<string>('')
+  const [analyzingPhoto, setAnalyzingPhoto] = useState(false)
+  const [photoAnalysis, setPhotoAnalysis] = useState<PhotoAnalysisResult | null>(null)
+  const [editedExtractedText, setEditedExtractedText] = useState('')
+  const [approvedAdditionIds, setApprovedAdditionIds] = useState<Set<string>>(() => new Set())
+  const [adminPhotoTweaks, setAdminPhotoTweaks] = useState('')
 
   // Draft Editor state
   const [draft, setDraft] = useState<DraftAsset | null>(null)
@@ -237,6 +307,133 @@ export function AdminRevisionStudio({
       })
     } catch {
       setGenError('Network error during AI generation')
+    } finally {
+      setGenerating(false)
+    }
+  }
+
+  const handlePhotoFileSelected = async (file: File | null | undefined) => {
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      setGenError('Please upload a valid image file (PNG, JPG, WebP).')
+      return
+    }
+    setGenError(null)
+    setPhotoAnalysis(null)
+    try {
+      const { dataUrl, mimeType } = await compressImageFile(file)
+      setPhotoPreviewUrl(dataUrl)
+      setPhotoMimeType(mimeType)
+    } catch {
+      setGenError('Could not read the selected photo.')
+    }
+  }
+
+  const handleAnalyzePhoto = async () => {
+    if (!photoPreviewUrl) {
+      setGenError('Please upload or paste a photo first.')
+      return
+    }
+    setAnalyzingPhoto(true)
+    setGenError(null)
+    setSaveMessage(null)
+    try {
+      const res = await fetch(`/ard/api/admin/chapters/${chapter.id}/revision/analyze-photo`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          imageBase64: photoPreviewUrl,
+          mimeType: photoMimeType,
+          adminFocus: photoFocus.trim(),
+          preferredFormat: genType,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok || !data.analysis) {
+        setGenError(data.error || 'Failed to analyze photo')
+        return
+      }
+      const a = data.analysis as PhotoAnalysisResult
+      setPhotoAnalysis(a)
+      setEditedExtractedText(a.extractedContent || '')
+      setApprovedAdditionIds(new Set((a.valueAdditions || []).map(v => v.id)))
+      if (a.detectedTopic) setGenTopic(a.detectedTopic)
+      if (['TABLE', 'COMPARISON', 'MATRIX', 'FLOWCHART'].includes(a.recommendedFormat)) {
+        setGenType(a.recommendedFormat)
+      }
+    } catch {
+      setGenError('Network error while analyzing photo')
+    } finally {
+      setAnalyzingPhoto(false)
+    }
+  }
+
+  const toggleValueAddition = (id: string) => {
+    setApprovedAdditionIds(prev => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  const handleApproveAndBuildFromPhoto = async () => {
+    if (!photoAnalysis || !editedExtractedText.trim()) {
+      setGenError('Extracted content cannot be empty.')
+      return
+    }
+    setGenerating(true)
+    setGenError(null)
+    setSaveMessage(null)
+    try {
+      const approvedAdditions = (photoAnalysis.valueAdditions || []).filter(v =>
+        approvedAdditionIds.has(v.id)
+      )
+      const res = await fetch(`/ard/api/admin/chapters/${chapter.id}/revision/generate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          prompt: photoAnalysis.extractedTitle || 'Photo content',
+          assetType: genType,
+          topic: genTopic,
+          approvedPhotoContent: {
+            title: photoAnalysis.extractedTitle,
+            extractedContent: editedExtractedText.trim(),
+            approvedAdditions,
+            adminTweaks: adminPhotoTweaks.trim(),
+            imageBase64: photoPreviewUrl,
+            mimeType: photoMimeType,
+          },
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok || !data.draft) {
+        setGenError(data.error || 'Failed to structure approved content')
+        return
+      }
+      const d = data.draft
+      const assetType = (['TABLE', 'COMPARISON', 'MATRIX', 'FLOWCHART'].includes(
+        String(d.assetType || '').toUpperCase()
+      )
+        ? String(d.assetType).toUpperCase()
+        : 'TABLE') as DraftAsset['assetType']
+
+      setDraft({
+        topic: String(d.topic || genTopic || defaultTopic),
+        title: String(d.title || photoAnalysis.extractedTitle || 'Untitled Revision Sheet'),
+        subtitle: String(d.subtitle || ''),
+        assetType,
+        keywordsText: Array.isArray(d.keywords) ? d.keywords.join(', ') : '',
+        content:
+          d.content ||
+          (assetType === 'FLOWCHART'
+            ? emptyFlowchartDraft(defaultTopic).content
+            : emptyTableDraft(defaultTopic).content),
+        sourcePrompt: `Photo: ${photoAnalysis.extractedTitle}`,
+        aiGenerated: true,
+      })
+    } catch {
+      setGenError('Network error while structuring photo content')
     } finally {
       setGenerating(false)
     }
@@ -468,6 +665,7 @@ export function AdminRevisionStudio({
                   <button
                     type="button"
                     onClick={() => {
+                      setBuilderMode('PROMPT')
                       setPrompt(rec.draftPrompt)
                       setGenType(rec.assetType)
                       setGenTopic(rec.topic)
@@ -485,18 +683,35 @@ export function AdminRevisionStudio({
           )}
         </section>
 
-        {/* 2. Prompt-to-Visual Generator */}
-        <section className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* 2. Create Visual Sheet: Prompt-to-Visual OR Photo-to-Revision (AI Review & Approval) */}
+        <section
+          className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6 space-y-4"
+          onPaste={e => {
+            if (builderMode !== 'PHOTO') return
+            const items = e.clipboardData?.items
+            if (!items) return
+            for (const item of items) {
+              if (item.type.startsWith('image/')) {
+                const file = item.getAsFile()
+                if (file) {
+                  e.preventDefault()
+                  handlePhotoFileSelected(file)
+                  break
+                }
+              }
+            }
+          }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-extrabold text-slate-900">
                 Create Table or Flowchart with AI
               </h2>
               <p className="text-xs text-slate-500">
-                Describe what you want (e.g., &ldquo;Comparative matrix of Saline, Alkali &amp; Saline-Alkali soils with EC, pH, ESP and gypsum requirement&rdquo;).
+                Write a prompt OR upload a photo of textbook/handwritten notes for AI analysis &amp; value additions before structuring.
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => setDraft(emptyTableDraft(genTopic || defaultTopic))}
@@ -516,80 +731,387 @@ export function AdminRevisionStudio({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <div className="md:col-span-2">
-              <textarea
-                rows={3}
-                value={prompt}
-                onChange={e => setPrompt(e.target.value)}
-                placeholder="Describe the table, comparison chart, threshold matrix, or step-by-step Mermaid flowchart to build..."
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500"
-              />
-            </div>
-            <div className="space-y-2.5">
-              <div>
-                <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
-                  Format
-                </label>
-                <select
-                  value={genType}
-                  onChange={e => setGenType(e.target.value as typeof genType)}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold bg-white"
-                >
-                  <option value="AUTO">Auto-Pick Best Format</option>
-                  <option value="TABLE">Quick Table</option>
-                  <option value="COMPARISON">Comparison Matrix</option>
-                  <option value="MATRIX">Threshold / Lookup Matrix</option>
-                  <option value="FLOWCHART">Mermaid Flowchart</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
-                  Chapter Topic
-                </label>
-                <input
-                  list="canonical-chapter-topics"
-                  value={genTopic}
-                  onChange={e => setGenTopic(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold"
-                  placeholder="Topic name..."
-                />
-                <datalist id="canonical-chapter-topics">
-                  {topics.map(t => (
-                    <option key={t} value={t} />
-                  ))}
-                </datalist>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* Mode Tabs */}
+          <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200/80">
             <button
               type="button"
-              onClick={() => handleGenerate()}
-              disabled={generating}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-xs transition-colors cursor-pointer disabled:opacity-60"
+              onClick={() => {
+                setBuilderMode('PROMPT')
+                setGenError(null)
+              }}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition-all cursor-pointer ${
+                builderMode === 'PROMPT'
+                  ? 'bg-white text-slate-900 shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
             >
-              {generating ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Drafting Visual Asset...</span>
-                </>
-              ) : (
-                <>
-                  <Sparkles className="w-4 h-4" />
-                  <span>Generate Draft</span>
-                </>
-              )}
+              <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+              <span>From AI Prompt</span>
             </button>
-
-            {saveMessage && (
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl">
-                <CheckCircle2 className="w-4 h-4" />
-                {saveMessage}
-              </span>
-            )}
+            <button
+              type="button"
+              onClick={() => {
+                setBuilderMode('PHOTO')
+                setGenError(null)
+              }}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition-all cursor-pointer ${
+                builderMode === 'PHOTO'
+                  ? 'bg-white text-slate-900 shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Camera className="w-3.5 h-3.5 text-indigo-600" />
+              <span>From Uploaded Photo (AI Review)</span>
+            </button>
           </div>
+
+          {builderMode === 'PROMPT' ? (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="md:col-span-2">
+                  <textarea
+                    rows={3}
+                    value={prompt}
+                    onChange={e => setPrompt(e.target.value)}
+                    placeholder="Describe the table, comparison chart, threshold matrix, or step-by-step Mermaid flowchart to build..."
+                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500"
+                  />
+                </div>
+                <div className="space-y-2.5">
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
+                      Format
+                    </label>
+                    <select
+                      value={genType}
+                      onChange={e => setGenType(e.target.value as typeof genType)}
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold bg-white"
+                    >
+                      <option value="AUTO">Auto-Pick Best Format</option>
+                      <option value="TABLE">Quick Table</option>
+                      <option value="COMPARISON">Comparison Matrix</option>
+                      <option value="MATRIX">Threshold / Lookup Matrix</option>
+                      <option value="FLOWCHART">Mermaid Flowchart</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
+                      Chapter Topic
+                    </label>
+                    <input
+                      list="canonical-chapter-topics"
+                      value={genTopic}
+                      onChange={e => setGenTopic(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold"
+                      placeholder="Topic name..."
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => handleGenerate()}
+                  disabled={generating}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-xs transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  {generating ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Drafting Visual Asset...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-4 h-4" />
+                      <span>Generate Draft</span>
+                    </>
+                  )}
+                </button>
+
+                {saveMessage && (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl">
+                    <CheckCircle2 className="w-4 h-4" />
+                    {saveMessage}
+                  </span>
+                )}
+              </div>
+            </>
+          ) : (
+            <div className="space-y-4">
+              {/* Step 1: Upload / Drop / Paste Photo */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+                <div
+                  onDragOver={e => {
+                    e.preventDefault()
+                  }}
+                  onDrop={e => {
+                    e.preventDefault()
+                    const file = e.dataTransfer.files?.[0]
+                    handlePhotoFileSelected(file)
+                  }}
+                  className="md:col-span-2 rounded-2xl border-2 border-dashed border-slate-300 hover:border-indigo-400 bg-slate-50/60 p-4 transition-colors"
+                >
+                  {photoPreviewUrl ? (
+                    <div className="space-y-3">
+                      <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-white max-h-64 flex items-center justify-center">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={photoPreviewUrl}
+                          alt="Uploaded study content"
+                          className="max-h-64 w-auto object-contain"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPhotoPreviewUrl(null)
+                            setPhotoAnalysis(null)
+                          }}
+                          className="absolute top-2 right-2 p-1.5 rounded-lg bg-slate-900/75 text-white hover:bg-rose-600 transition-colors cursor-pointer"
+                          title="Remove photo"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                        <span>Ready for AI inspection. You can also paste (Ctrl+V) a new screenshot anytime.</span>
+                        <label className="font-bold text-indigo-600 hover:text-indigo-800 cursor-pointer underline">
+                          Replace photo
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={e => handlePhotoFileSelected(e.target.files?.[0])}
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  ) : (
+                    <label className="flex flex-col items-center justify-center py-8 px-4 text-center cursor-pointer">
+                      <div className="w-11 h-11 rounded-2xl bg-indigo-50 text-indigo-600 border border-indigo-200 flex items-center justify-center mb-2.5">
+                        <Upload className="w-5 h-5" />
+                      </div>
+                      <span className="text-sm font-extrabold text-slate-800">
+                        Click to upload photo, drag &amp; drop, or Ctrl+V screenshot
+                      </span>
+                      <span className="text-xs text-slate-500 mt-1">
+                        Textbook pages, handwritten notes, charts, or diagrams (PNG, JPG, WebP)
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={e => handlePhotoFileSelected(e.target.files?.[0])}
+                      />
+                    </label>
+                  )}
+                </div>
+
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
+                      Optional Focus Instruction
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={photoFocus}
+                      onChange={e => setPhotoFocus(e.target.value)}
+                      placeholder="e.g., Extract only numeric thresholds & Indian breed names..."
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAnalyzePhoto}
+                    disabled={!photoPreviewUrl || analyzingPhoto}
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    {analyzingPhoto ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Analyzing Photo...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Camera className="w-4 h-4" />
+                        <span>Analyze &amp; Suggest Additions</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {/* Step 2: AI Analysis + Value Additions Review & Admin Approval */}
+              {photoAnalysis && (
+                <div className="rounded-2xl border-2 border-indigo-200 bg-indigo-50/30 p-4 sm:p-5 space-y-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2 border-b border-indigo-200/70 pb-3">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2 mb-1">
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase bg-indigo-600 text-white">
+                          Step 2 • Admin Review &amp; Approval
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase bg-white border border-indigo-200 text-indigo-700">
+                          Recommended: {photoAnalysis.recommendedFormat}
+                        </span>
+                      </div>
+                      <h3 className="text-base font-extrabold text-slate-900">
+                        {photoAnalysis.extractedTitle}
+                      </h3>
+                      <p className="text-xs text-slate-600 mt-0.5">
+                        {photoAnalysis.formatReason}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Extracted Content (Editable before structuring) */}
+                  <div>
+                    <label className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-600 mb-1.5">
+                      1. Extracted Key Content (Edit or trim before structuring)
+                    </label>
+                    <textarea
+                      rows={5}
+                      value={editedExtractedText}
+                      onChange={e => setEditedExtractedText(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs leading-relaxed font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                    />
+                  </div>
+
+                  {/* Recommended Value Additions Checklist */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+                        2. AI Recommended Value-Addition Points ({approvedAdditionIds.size}/
+                        {photoAnalysis.valueAdditions.length} approved)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (approvedAdditionIds.size === photoAnalysis.valueAdditions.length) {
+                            setApprovedAdditionIds(new Set())
+                          } else {
+                            setApprovedAdditionIds(
+                              new Set(photoAnalysis.valueAdditions.map(v => v.id))
+                            )
+                          }
+                        }}
+                        className="text-[11px] font-bold text-indigo-700 hover:underline cursor-pointer"
+                      >
+                        {approvedAdditionIds.size === photoAnalysis.valueAdditions.length
+                          ? 'Uncheck All'
+                          : 'Approve All'}
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                      {photoAnalysis.valueAdditions.map(va => {
+                        const checked = approvedAdditionIds.has(va.id)
+                        return (
+                          <button
+                            key={va.id}
+                            type="button"
+                            onClick={() => toggleValueAddition(va.id)}
+                            className={`text-left p-3 rounded-xl border transition-all flex items-start gap-2.5 cursor-pointer ${
+                              checked
+                                ? 'bg-white border-emerald-400 shadow-2xs'
+                                : 'bg-white/60 border-slate-200 opacity-70 hover:opacity-100'
+                            }`}
+                          >
+                            {checked ? (
+                              <CheckSquare className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                            ) : (
+                              <Square className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                            )}
+                            <div className="min-w-0 space-y-0.5">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-indigo-50 text-indigo-700">
+                                  {va.category}
+                                </span>
+                                <span className="text-xs font-extrabold text-slate-900">
+                                  {va.title}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-slate-600 leading-relaxed">
+                                {va.detail}
+                              </p>
+                            </div>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Final Format, Topic & Tweaks + Approve CTA */}
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-3 pt-1">
+                    <div className="md:col-span-2">
+                      <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
+                        3. Additional Admin Instructions (Optional)
+                      </label>
+                      <input
+                        value={adminPhotoTweaks}
+                        onChange={e => setAdminPhotoTweaks(e.target.value)}
+                        placeholder="e.g., Put species in rows, limit to 5 columns, emphasize Kerala breeds..."
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
+                        Target Format
+                      </label>
+                      <select
+                        value={genType}
+                        onChange={e => setGenType(e.target.value as typeof genType)}
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold"
+                      >
+                        <option value="AUTO">Auto-Pick Best</option>
+                        <option value="TABLE">Quick Table</option>
+                        <option value="COMPARISON">Comparison Matrix</option>
+                        <option value="MATRIX">Threshold Matrix</option>
+                        <option value="FLOWCHART">Mermaid Flowchart</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
+                        Chapter Topic
+                      </label>
+                      <input
+                        list="canonical-chapter-topics"
+                        value={genTopic}
+                        onChange={e => setGenTopic(e.target.value)}
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={handleApproveAndBuildFromPhoto}
+                      disabled={generating || !editedExtractedText.trim()}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-xs transition-colors cursor-pointer disabled:opacity-60"
+                    >
+                      {generating ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>Structuring Approved Content...</span>
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 className="w-4 h-4" />
+                          <span>Approve &amp; Build Revision Sheet</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          <datalist id="canonical-chapter-topics">
+            {topics.map(t => (
+              <option key={t} value={t} />
+            ))}
+          </datalist>
 
           {genError && (
             <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700 flex items-center gap-2">

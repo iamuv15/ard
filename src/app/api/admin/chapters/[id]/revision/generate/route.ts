@@ -57,8 +57,22 @@ export async function POST(
     const prompt = String(body.prompt || '').trim()
     const requestedType = String(body.assetType || 'AUTO').toUpperCase()
     const topicHint = String(body.topic || '').trim()
+    const approvedPhoto = body.approvedPhotoContent as
+      | {
+          title?: string
+          extractedContent?: string
+          approvedAdditions?: Array<{ title?: string; detail?: string }>
+          adminTweaks?: string
+          imageBase64?: string
+          mimeType?: string
+        }
+      | undefined
 
-    if (prompt.length < 4) {
+    const hasApprovedPhoto = Boolean(
+      approvedPhoto && String(approvedPhoto.extractedContent || '').trim().length >= 4
+    )
+
+    if (!hasApprovedPhoto && prompt.length < 4) {
       return NextResponse.json(
         { error: 'Please describe the table, comparison, or flowchart to generate.' },
         { status: 400 }
@@ -85,7 +99,10 @@ export async function POST(
     )
 
     // Pull a compact sample of related MCQs in this chapter so the table/flowchart matches exam facts
-    const keywords = prompt
+    const keywordSourceText = hasApprovedPhoto
+      ? `${approvedPhoto?.title || ''} ${approvedPhoto?.extractedContent || ''} ${approvedPhoto?.adminTweaks || ''}`
+      : prompt
+    const keywords = keywordSourceText
       .toLowerCase()
       .split(/\W+/)
       .filter(w => w.length >= 3)
@@ -171,15 +188,44 @@ Rules:
   }
 }`
 
+    const photoSection = hasApprovedPhoto
+      ? `APPROVED PHOTO EXTRACTION (${approvedPhoto?.title || 'Uploaded Content'}):
+${approvedPhoto?.extractedContent}
+
+ADMIN-APPROVED VALUE ADDITIONS TO INCORPORATE:
+${
+  (approvedPhoto?.approvedAdditions || []).length > 0
+    ? (approvedPhoto?.approvedAdditions || [])
+        .map((va, i) => `${i + 1}. ${va.title || ''}: ${va.detail || ''}`)
+        .join('\n')
+    : 'None added (use extracted content strictly).'
+}
+${approvedPhoto?.adminTweaks ? `\nADMIN FINAL TWEAKS:\n${approvedPhoto.adminTweaks}` : ''}`
+      : `ADMIN INSTRUCTION:\n"${prompt}"`
+
     const fullPrompt = `${systemPrompt}
 
 CHAPTER: ${chapter.name}
 REQUESTED FORMAT: ${requestedType === 'AUTO' ? 'Choose TABLE, COMPARISON, MATRIX, or FLOWCHART based on what makes this clearest to skim' : requestedType}
-${topicHint ? `PREFERRED TOPIC: ${topicHint}\n` : ''}ADMIN INSTRUCTION:
-"${prompt}"
+${topicHint ? `PREFERRED TOPIC: ${topicHint}\n` : ''}${photoSection}
 
 RELEVANT MCQs FROM OUR CHAPTER PORTAL (cross-verify numbers/classifications with these):
 ${mcqContext || 'No direct keyword matches sampled; use authoritative ICAR/NABARD ARD facts.'}`
+
+    const cleanImageBase64 =
+      hasApprovedPhoto && approvedPhoto?.imageBase64
+        ? String(approvedPhoto.imageBase64).replace(/^data:[^;]+;base64,/, '')
+        : ''
+
+    const contentParts: Array<Record<string, unknown>> = [{ text: fullPrompt }]
+    if (cleanImageBase64.length > 100) {
+      contentParts.push({
+        inlineData: {
+          mimeType: approvedPhoto?.mimeType || 'image/jpeg',
+          data: cleanImageBase64,
+        },
+      })
+    }
 
     const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'
     let generated: Record<string, unknown> | null = null
@@ -194,7 +240,7 @@ ${mcqContext || 'No direct keyword matches sampled; use authoritative ICAR/NABAR
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            contents: [{ parts: [{ text: fullPrompt }] }],
+            contents: [{ parts: contentParts }],
             generationConfig: {
               temperature: 0.2,
               responseMimeType: 'application/json',
