@@ -251,6 +251,15 @@ export async function DELETE(
     }
 
     const { searchParams } = new URL(request.url)
+    const deleteAll = searchParams.get('all') === 'true'
+
+    if (deleteAll) {
+      const result = await prisma.chapterRevisionAsset.deleteMany({
+        where: { chapterId },
+      })
+      return NextResponse.json({ ok: true, deletedCount: result.count })
+    }
+
     const assetId = parseInt(searchParams.get('assetId') || '', 10)
     if (isNaN(assetId)) {
       return NextResponse.json({ error: 'assetId query param is required' }, { status: 400 })

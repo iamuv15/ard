@@ -929,6 +929,52 @@ export function AdminRevisionStudio({
     }
   }
 
+  const [isClearAllModalOpen, setIsClearAllModalOpen] = useState(false)
+  const [clearAllConfirmText, setClearAllConfirmText] = useState('')
+  const [clearingAllSheets, setClearingAllSheets] = useState(false)
+  const [clearAllError, setClearAllError] = useState<string | null>(null)
+
+  const openClearAllModal = () => {
+    setClearAllConfirmText('')
+    setClearAllError(null)
+    setIsClearAllModalOpen(true)
+  }
+
+  const closeClearAllModal = () => {
+    if (clearingAllSheets) return
+    setIsClearAllModalOpen(false)
+    setClearAllConfirmText('')
+    setClearAllError(null)
+  }
+
+  const handleConfirmClearAllSheets = async () => {
+    if (clearingAllSheets || clearAllConfirmText.trim() !== 'DELETE') return
+    setClearingAllSheets(true)
+    setClearAllError(null)
+    try {
+      const res = await fetch(`/ard/api/chapters/${chapter.id}/revision?all=true`, {
+        method: 'DELETE',
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to delete chapter revision sheets.')
+      }
+      await refreshAssets()
+      setIsClearAllModalOpen(false)
+      setClearAllConfirmText('')
+      const deletedCount = typeof data.deletedCount === 'number' ? data.deletedCount : assets.length
+      setSaveMessage(
+        `Cleaned all ${deletedCount} revision sheet${deletedCount === 1 ? '' : 's'} for ${chapter.name}.`
+      )
+    } catch (err) {
+      setClearAllError(
+        err instanceof Error ? err.message : 'Failed to delete chapter revision sheets.'
+      )
+    } finally {
+      setClearingAllSheets(false)
+    }
+  }
+
   const handleDeepVerifyTable = async () => {
     if (!draft || deepVerifying) return
     setDeepVerifying(true)
@@ -3159,16 +3205,28 @@ export function AdminRevisionStudio({
               Chapter Quick Revision Sheets ({assets.length})
             </h2>
             {assets.length > 0 && (
-              <button
-                type="button"
-                onClick={handleCleanAllSheetsQNumbers}
-                disabled={cleaningAllQ}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer disabled:opacity-50"
-                title="Remove Q#1022 citations from all saved tables & Important Facts to Remember"
-              >
-                {cleaningAllQ ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
-                <span>{cleaningAllQ ? 'Cleaning...' : 'Clean All Q# Tags'}</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleCleanAllSheetsQNumbers}
+                  disabled={cleaningAllQ}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer disabled:opacity-50"
+                  title="Remove Q#1022 citations from all saved tables & Important Facts to Remember"
+                >
+                  {cleaningAllQ ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+                  <span>{cleaningAllQ ? 'Cleaning...' : 'Clean All Q# Tags'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={openClearAllModal}
+                  disabled={clearingAllSheets}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 hover:bg-rose-100 text-xs font-bold text-rose-700 cursor-pointer disabled:opacity-50"
+                  title="Permanently delete all saved revision sheets for this chapter"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Clean All Revision Data</span>
+                </button>
+              </div>
             )}
           </div>
 
@@ -3246,6 +3304,113 @@ export function AdminRevisionStudio({
           )}
         </section>
       </main>
+
+      {isClearAllModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+          onClick={closeClearAllModal}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="clear-all-revision-title"
+            className="w-full max-w-md rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 px-6 pt-5 pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                  <AlertCircle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3
+                    id="clear-all-revision-title"
+                    className="text-base font-extrabold text-slate-900"
+                  >
+                    Clean All Revision Sheet Data?
+                  </h3>
+                  <p className="text-xs text-slate-500">{chapter.name}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={closeClearAllModal}
+                disabled={clearingAllSheets}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer disabled:opacity-50"
+                aria-label="Close modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4">
+              <div className="rounded-xl bg-rose-50 border border-rose-200 p-3.5 text-xs text-rose-900 leading-relaxed space-y-1.5">
+                <p className="font-bold">
+                  Warning: This action is permanent and irreversible.
+                </p>
+                <p>
+                  All <span className="font-bold">{assets.length}</span> saved quick revision{' '}
+                  {assets.length === 1 ? 'sheet' : 'sheets'} in{' '}
+                  <span className="font-bold">&ldquo;{chapter.name}&rdquo;</span> will be
+                  permanently deleted and cannot be recovered.
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="confirm-delete-revision-input"
+                  className="block text-xs font-bold text-slate-700"
+                >
+                  Type <span className="font-mono text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">DELETE</span> to confirm
+                </label>
+                <input
+                  id="confirm-delete-revision-input"
+                  type="text"
+                  value={clearAllConfirmText}
+                  onChange={e => setClearAllConfirmText(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter' && clearAllConfirmText.trim() === 'DELETE') {
+                      handleConfirmClearAllSheets()
+                    }
+                  }}
+                  placeholder="Type DELETE"
+                  autoFocus
+                  disabled={clearingAllSheets}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/30 focus:border-rose-500 disabled:bg-slate-50"
+                />
+              </div>
+
+              {clearAllError && (
+                <p className="text-xs font-semibold text-rose-600">{clearAllError}</p>
+              )}
+
+              <div className="flex items-center justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={closeClearAllModal}
+                  disabled={clearingAllSheets}
+                  className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmClearAllSheets}
+                  disabled={clearingAllSheets || clearAllConfirmText.trim() !== 'DELETE'}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {clearingAllSheets ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Trash2 className="w-3.5 h-3.5" />
+                  )}
+                  <span>{clearingAllSheets ? 'Deleting...' : 'Delete All Revision Data'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
