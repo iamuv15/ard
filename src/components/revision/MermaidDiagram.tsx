@@ -12,6 +12,84 @@ import {
 } from 'lucide-react'
 
 /**
+ * Splits Mermaid statements that were collapsed onto a single line (e.g. when newlines
+ * were stripped into spaces) while preserving quoted labels and edge text intact.
+ */
+function splitCollapsedMermaidStatements(input: string): string {
+  let out = ''
+  let inQuote = false
+  let bracketDepth = 0
+  const arrowStartRe = /^(?:-->|-.->|==>|---|--x|--o|<-->|~~~|--|==|-\.|&|:::|;)/
+  const directiveRe = /^(?:style|classDef|class|linkStyle|subgraph|direction|click)\s+/
+  const bareTargetToNextEdgeRe =
+    /^(?:-->|-.->|==>|---|--x|--o|<-->|~~~)(?:\s*\|[^|]*\|)?\s+[A-Za-z0-9_-]+([ \t]+)(?=[A-Za-z0-9_-]+[ \t]*(?:-->|-.->|==>|---|--x|--o|<-->|~~~))/
+
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i]
+    if (ch === '"') {
+      inQuote = !inQuote
+      out += ch
+      continue
+    }
+
+    if (!inQuote) {
+      if (ch === '[' || ch === '(' || ch === '{') {
+        bracketDepth++
+        out += ch
+        continue
+      }
+
+      if ((ch === ']' || ch === ')' || ch === '}') && bracketDepth > 0) {
+        bracketDepth--
+        out += ch
+        if (bracketDepth === 0) {
+          const rest = input.slice(i + 1)
+          const wsMatch = rest.match(/^[ \t]+/)
+          if (wsMatch) {
+            const afterWs = rest.slice(wsMatch[0].length)
+            if (
+              afterWs &&
+              !afterWs.startsWith('\n') &&
+              !afterWs.startsWith('\r') &&
+              !arrowStartRe.test(afterWs)
+            ) {
+              out += '\n'
+              i += wsMatch[0].length
+            }
+          }
+        }
+        continue
+      }
+
+      if (bracketDepth === 0) {
+        if ((ch === ' ' || ch === '\t') && out.length > 0 && !out.endsWith('\n')) {
+          const rest = input.slice(i + 1)
+          if (directiveRe.test(rest)) {
+            out += '\n'
+            continue
+          }
+        }
+
+        if (ch === '-' || ch === '=' || ch === '<' || ch === '~') {
+          const rest = input.slice(i)
+          const m = rest.match(bareTargetToNextEdgeRe)
+          if (m) {
+            const fullPrefixLen = m[0].length - m[1].length
+            out += rest.slice(0, fullPrefixLen) + '\n'
+            i += m[0].length - 1
+            continue
+          }
+        }
+      }
+    }
+
+    out += ch
+  }
+
+  return out
+}
+
+/**
  * Sanitizes common unquoted special characters (parentheses, colons, % signs, commas)
  * inside Mermaid node labels like A[Soil pH (6.5)] -> A["Soil pH (6.5)"] so Mermaid v11
  * parses AI-generated flowcharts reliably without syntax errors.
@@ -25,6 +103,8 @@ export function sanitizeMermaidCode(raw: string): string {
   code = code.replace(/\\n/g, '\n')
   // Ensure header (e.g. "flowchart TD") is followed by a newline
   code = code.replace(/^(flowchart\s+[A-Z]{2}|graph\s+[A-Z]{2})[ \t]+/i, '$1\n')
+  // Restore line breaks if statements were collapsed onto a single line
+  code = splitCollapsedMermaidStatements(code)
 
   code = code.replace(/([A-Za-z0-9_-]+)\[([^"\[\]{}]+)\]/g, (_m, id, label) => {
     const trimmed = label.trim()

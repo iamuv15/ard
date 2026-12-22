@@ -122,13 +122,14 @@ type AuditGapResult = {
   missingFacts: Array<{ id: string; title: string; detail: string; questionCount?: number }>
 }
 
-function stripQuestionCitations(text: string): string {
+function stripQuestionCitations(text: string, preserveNewlines = false): string {
   if (!text) return text
+  const ws = preserveNewlines ? '[ \\t]' : '\\s'
   return text
-    .replace(/\s*\(\s*Q#\d+(?:\s*,\s*Q#\d+)*\s*\)/gi, '')
-    .replace(/\s*\[\s*Q#\d+(?:\s*,\s*Q#\d+)*\s*\]/gi, '')
-    .replace(/(?:\s*\+\s*|\s*,\s*|\s*;\s*|\s+)Q#\d+(?:\s*,\s*Q#\d+)*/gi, '')
-    .replace(/\s{2,}/g, ' ')
+    .replace(new RegExp(`${ws}*\\(${ws}*Q#\\d+(?:${ws}*,${ws}*Q#\\d+)*${ws}*\\)`, 'gi'), '')
+    .replace(new RegExp(`${ws}*\\[${ws}*Q#\\d+(?:${ws}*,${ws}*Q#\\d+)*${ws}*\\]`, 'gi'), '')
+    .replace(new RegExp(`(?:${ws}*\\+${ws}*|${ws}*,${ws}*|${ws}*;${ws}*|${ws}+)Q#\\d+(?:${ws}*,${ws}*Q#\\d+)*`, 'gi'), '')
+    .replace(preserveNewlines ? /[ \t]{2,}/g : /\s{2,}/g, ' ')
     .trim()
 }
 
@@ -149,7 +150,7 @@ function cleanContentQNumbers(
   const fl = content as FlowchartRevisionContent
   return {
     ...fl,
-    mermaidCode: stripQuestionCitations(fl.mermaidCode || ''),
+    mermaidCode: stripQuestionCitations(fl.mermaidCode || '', true),
     keyTakeaway: fl.keyTakeaway ? stripQuestionCitations(fl.keyTakeaway) : fl.keyTakeaway,
     legend: fl.legend ? stripQuestionCitations(fl.legend) : fl.legend,
   }
