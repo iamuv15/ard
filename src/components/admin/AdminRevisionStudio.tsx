@@ -35,6 +35,7 @@ import {
   Unlock,
   BarChart3,
   ShieldCheck,
+  FileText,
 } from 'lucide-react'
 import {
   RevisionAssetCard,
@@ -1408,13 +1409,22 @@ export function AdminRevisionStudio({
           </div>
         </div>
 
-        <Link
-          href={`/chapter/${chapter.id}/revision`}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-2xs transition-colors shrink-0"
-        >
-          <span>Student Preview</span>
-          <ExternalLink className="w-3.5 h-3.5" />
-        </Link>
+        <div className="flex items-center gap-2 shrink-0">
+          <Link
+            href="/admin/fact-sheets"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold transition-colors whitespace-nowrap"
+          >
+            <FileText className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Fact Sheets</span>
+          </Link>
+          <Link
+            href={`/chapter/${chapter.id}/revision`}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-2xs transition-colors shrink-0"
+          >
+            <span>Student Preview</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </Link>
+        </div>
       </header>
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
