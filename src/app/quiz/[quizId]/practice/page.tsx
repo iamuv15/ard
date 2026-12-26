@@ -7,8 +7,11 @@ import { Loader2, ArrowRight, CheckCircle2, XCircle, HelpCircle, ChevronLeft, Bo
 import { ReportQuestionButton } from '@/components/ReportQuestionButton'
 import { FormattedExplanation } from '@/components/FormattedExplanation'
 import { SimplifyExplanationButton } from '@/components/SimplifyExplanationButton'
+import { OptionExplanationsTable } from '@/components/OptionExplanationsTable'
 import { AdminReEnrichButton } from '@/components/admin/AdminReEnrichButton'
 import { AdminDeleteQuestionButton } from '@/components/admin/AdminDeleteQuestionButton'
+import { AdminHideQuestionButton } from '@/components/admin/AdminHideQuestionButton'
+import { HideUndoToast } from '@/components/admin/HideUndoToast'
 import { AdminSendToSheetButton } from '@/components/admin/AdminSendToSheetButton'
 import { ConceptDossierModal } from '@/components/concepts/ConceptDossierModal'
 import { BookOpen } from 'lucide-react'
@@ -54,6 +57,7 @@ function QuizPageContent() {
   const [bookmarks, setBookmarks] = useState<Record<number, string>>({})
   const [bookmarkDropdownOpen, setBookmarkDropdownOpen] = useState<number | null>(null)
   const [geminiToast, setGeminiToast] = useState(false)
+  const [lastHidden, setLastHidden] = useState<{ question: Question; index: number } | null>(null)
   const [sessionTitle, setSessionTitle] = useState<string | null>(null)
   const router = useRouter()
   const params = useParams()
@@ -496,6 +500,31 @@ Please break down:
                   </button>
                   <ReportQuestionButton key={currentQ.id} questionId={currentQ.id} />
                   <AdminSendToSheetButton key={`sheet-${currentQ.id}`} questionId={currentQ.id} />
+                  <AdminHideQuestionButton
+                    key={`hide-${currentQ.id}`}
+                    questionId={currentQ.id}
+                    onHidden={(hiddenId) => {
+                      const hiddenIndex = questions.findIndex(q => q.id === hiddenId)
+                      const hiddenQuestion = hiddenIndex >= 0 ? questions[hiddenIndex] : null
+                      if (hiddenQuestion) {
+                        setLastHidden({ question: hiddenQuestion, index: hiddenIndex })
+                      }
+                      setQuestions(prev => {
+                        const updated = prev.filter(q => q.id !== hiddenId)
+                        if (updated.length === 0) {
+                          setIsFinished(true)
+                          return []
+                        }
+                        if (currentIndex >= updated.length) {
+                          setCurrentIndex(Math.max(0, updated.length - 1))
+                        }
+                        setSelectedOption(null)
+                        setIsAnswered(false)
+                        setExpanded({})
+                        return updated
+                      })
+                    }}
+                  />
                   <AdminDeleteQuestionButton
                     key={`del-${currentQ.id}`}
                     questionId={currentQ.id}
@@ -694,6 +723,29 @@ Please break down:
                       text={currentQ.explanation}
                       className="text-[13px] text-slate-800 leading-relaxed"
                     />
+                    <OptionExplanationsTable
+                      key={`opts-${currentQ.id}`}
+                      questionId={currentQ.id}
+                      options={options}
+                      correctAnswer={currentQ.correctAnswer}
+                      selectedOption={selectedOption}
+                      onGenerated={(exps) => {
+                        setQuestions(prev =>
+                          prev.map(q =>
+                            q.id === currentQ.id
+                              ? {
+                                  ...q,
+                                  explanationA: exps.A ?? q.explanationA,
+                                  explanationB: exps.B ?? q.explanationB,
+                                  explanationC: exps.C ?? q.explanationC,
+                                  explanationD: exps.D ?? q.explanationD,
+                                  explanationE: exps.E ?? q.explanationE,
+                                }
+                              : q
+                          )
+                        )
+                      }}
+                    />
                     <SimplifyExplanationButton
                       key={currentQ.id}
                       questionId={currentQ.id}
@@ -773,20 +825,6 @@ Please break down:
                     )}
                   </div>
                 )}
-
-                
-                {/* Specific option explanations could go here if they exist */}
-                {options.map(opt => {
-                  if (opt.explanation && (opt.key === selectedOption || opt.key === currentQ.correctAnswer.toUpperCase())) {
-                     return (
-                       <div key={opt.key} className="mt-4 pt-4 border-t border-gray-100">
-                         <h4 className="text-[11px] font-black text-gray-500 uppercase tracking-widest mb-1.5">Option {opt.key} Notes</h4>
-                         <p className="text-[13px] text-gray-600 leading-relaxed">{opt.explanation}</p>
-                       </div>
-                     )
-                  }
-                  return null;
-                })}
               </div>
             ) : (
               <div className="hidden lg:flex bg-gray-100/50 border border-gray-200/50 border-dashed rounded-2xl p-8 h-full min-h-[300px] items-center justify-center text-center">
@@ -828,6 +866,27 @@ Please break down:
         slug={activeConceptSlug}
         onClose={() => setActiveConceptSlug(null)}
         onSelectRelatedTerm={termSlug => setActiveConceptSlug(termSlug)}
+      />
+
+      <HideUndoToast
+        questionId={lastHidden?.question.id ?? null}
+        onUndo={() => {
+          if (!lastHidden) return
+          const { question, index } = lastHidden
+          setQuestions(prev => {
+            if (prev.some(q => q.id === question.id)) return prev
+            const next = [...prev]
+            next.splice(Math.min(index, next.length), 0, question)
+            return next
+          })
+          setIsFinished(false)
+          setCurrentIndex(index)
+          setSelectedOption(null)
+          setIsAnswered(false)
+          setExpanded({})
+          setLastHidden(null)
+        }}
+        onDismiss={() => setLastHidden(null)}
       />
 
       {/* Floating Toast Notification for Gemini Auto-Copy (Alt + G) */}

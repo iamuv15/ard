@@ -15,7 +15,11 @@ export default async function MockExamPage({ params }: { params: Promise<{ quizI
 
   const quiz = await prisma.quiz.findUnique({
     where: { id: parseInt(quizId, 10) },
-    include: { questions: true }
+    include: {
+      questions: {
+        where: { isHidden: false }
+      }
+    }
   })
 
   if (!quiz) notFound()

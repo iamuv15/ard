@@ -9,6 +9,8 @@ import { FormattedExplanation } from '@/components/FormattedExplanation'
 import { SimplifyExplanationButton } from '@/components/SimplifyExplanationButton'
 import { AdminReEnrichButton } from '@/components/admin/AdminReEnrichButton'
 import { AdminDeleteQuestionButton } from '@/components/admin/AdminDeleteQuestionButton'
+import { AdminHideQuestionButton } from '@/components/admin/AdminHideQuestionButton'
+import { HideUndoToast } from '@/components/admin/HideUndoToast'
 import { sanitizeQuestionText } from '@/lib/sanitizeQuestion'
 
 type Question = {
@@ -47,6 +49,7 @@ function RevisionPracticeContent() {
   const [loading, setLoading] = useState(true)
   const [isFinished, setIsFinished] = useState(false)
   const [bookmarkedIds, setBookmarkedIds] = useState<Set<number>>(new Set())
+  const [lastHidden, setLastHidden] = useState<{ question: Question; index: number } | null>(null)
 
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -255,6 +258,30 @@ function RevisionPracticeContent() {
 
                 <div className="flex items-center gap-2">
                   <ReportQuestionButton key={currentQ.id} questionId={currentQ.id} />
+                  <AdminHideQuestionButton
+                    key={`hide-${currentQ.id}`}
+                    questionId={currentQ.id}
+                    onHidden={(hiddenId) => {
+                      const hiddenIndex = questions.findIndex(q => q.id === hiddenId)
+                      const hiddenQuestion = hiddenIndex >= 0 ? questions[hiddenIndex] : null
+                      if (hiddenQuestion) {
+                        setLastHidden({ question: hiddenQuestion, index: hiddenIndex })
+                      }
+                      setQuestions(prev => {
+                        const updated = prev.filter(q => q.id !== hiddenId)
+                        if (updated.length === 0) {
+                          setIsFinished(true)
+                          return []
+                        }
+                        if (currentIndex >= updated.length) {
+                          setCurrentIndex(Math.max(0, updated.length - 1))
+                        }
+                        setSelectedOption(null)
+                        setIsAnswered(false)
+                        return updated
+                      })
+                    }}
+                  />
                   <AdminDeleteQuestionButton
                     key={`del-${currentQ.id}`}
                     questionId={currentQ.id}
@@ -429,6 +456,25 @@ function RevisionPracticeContent() {
           </div>
         </div>
       )}
+      <HideUndoToast
+        questionId={lastHidden?.question.id ?? null}
+        onUndo={() => {
+          if (!lastHidden) return
+          const { question, index } = lastHidden
+          setQuestions(prev => {
+            if (prev.some(q => q.id === question.id)) return prev
+            const next = [...prev]
+            next.splice(Math.min(index, next.length), 0, question)
+            return next
+          })
+          setIsFinished(false)
+          setCurrentIndex(index)
+          setSelectedOption(null)
+          setIsAnswered(false)
+          setLastHidden(null)
+        }}
+        onDismiss={() => setLastHidden(null)}
+      />
     </div>
   )
 }

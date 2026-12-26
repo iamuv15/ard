@@ -42,6 +42,7 @@ export async function GET(
       // Find questions directly tagged with these concepts
       questions = await prisma.question.findMany({
         where: {
+          isHidden: false,
           quiz: { chapterId },
           concepts: {
             some: { id: { in: conceptIds } }
@@ -72,6 +73,7 @@ export async function GET(
       const existingIds = questions.map(q => q.id)
       const fallbackQuestions = await prisma.question.findMany({
         where: {
+          isHidden: false,
           quiz: { chapterId },
           id: { notIn: existingIds }
         },

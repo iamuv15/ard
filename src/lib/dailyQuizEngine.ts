@@ -405,7 +405,7 @@ export async function generateOrFetchDailyQuiz(userId: number) {
         orderBy: { createdAt: 'desc' },
       }),
       prisma.userMistake.findMany({
-        where: { userId },
+        where: { userId, question: { isHidden: false } },
         include: {
           question: {
             include: {
@@ -564,6 +564,7 @@ export async function generateOrFetchDailyQuiz(userId: number) {
       if (chapterIds.length === 0) return []
       const rows = await prisma.question.findMany({
         where: {
+          isHidden: false,
           quiz: {
             chapterId: { in: chapterIds },
             ...(cohort === 'BETA' ? { cohort: 'BETA' } : {}),

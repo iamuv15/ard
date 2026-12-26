@@ -5,8 +5,11 @@ import { useRouter } from 'next/navigation'
 import { X, Pause, Flag, Trash2, ChevronLeft, ChevronRight, Bookmark } from 'lucide-react'
 import { ReportQuestionButton } from '@/components/ReportQuestionButton'
 import { AdminDeleteQuestionButton } from '@/components/admin/AdminDeleteQuestionButton'
+import { AdminHideQuestionButton } from '@/components/admin/AdminHideQuestionButton'
+import { HideUndoToast } from '@/components/admin/HideUndoToast'
 import { AdminSendToSheetButton } from '@/components/admin/AdminSendToSheetButton'
 import { sanitizeQuestionText } from '@/lib/sanitizeQuestion'
+import { FormattedQuestion } from '@/components/FormattedQuestion'
 
 
 type Question = {
@@ -18,6 +21,7 @@ type Question = {
   optionD: string
   optionE?: string | null
   correctAnswer: string
+  questionLayout?: unknown | null
 }
 
 type Props = {
@@ -34,9 +38,11 @@ type Props = {
 
 type QuestionStatus = 'not_visited' | 'not_answered' | 'answered' | 'marked' | 'answered_marked'
 
-export default function MockEngineClient({ quizId, quizName, questions, userName, customAnalysis }: Props) {
+export default function MockEngineClient({ quizId, quizName, questions: initialQuestions, userName, customAnalysis }: Props) {
   const router = useRouter()
 
+  const [questions, setQuestions] = useState<Question[]>(initialQuestions)
+  const [lastHidden, setLastHidden] = useState<{ question: Question; index: number; answer?: string; status?: QuestionStatus } | null>(null)
   const [currentIndex, setCurrentIndex] = useState(0)
   const [answers, setAnswers] = useState<Record<number, string>>({})
   const [statuses, setStatuses] = useState<Record<number, QuestionStatus>>({})
@@ -303,6 +309,44 @@ export default function MockEngineClient({ quizId, quizName, questions, userName
               <div className="flex items-center gap-2">
                 <ReportQuestionButton key={currentQ.id} questionId={currentQ.id} />
                 <AdminSendToSheetButton key={`sheet-${currentQ.id}`} questionId={currentQ.id} />
+                <AdminHideQuestionButton
+                  key={`hide-${currentQ.id}`}
+                  questionId={currentQ.id}
+                  onHidden={(hiddenId) => {
+                    const idx = questions.findIndex(q => q.id === hiddenId)
+                    if (idx === -1) return
+                    if (questions.length <= 1) {
+                      router.back()
+                      return
+                    }
+                    setLastHidden({
+                      question: questions[idx],
+                      index: idx,
+                      answer: answers[idx],
+                      status: statuses[idx],
+                    })
+                    setQuestions(prev => prev.filter(q => q.id !== hiddenId))
+                    setAnswers(prev => {
+                      const next: Record<number, string> = {}
+                      for (const [k, v] of Object.entries(prev)) {
+                        const n = Number(k)
+                        if (n < idx) next[n] = v
+                        else if (n > idx) next[n - 1] = v
+                      }
+                      return next
+                    })
+                    setStatuses(prev => {
+                      const next: Record<number, QuestionStatus> = {}
+                      for (const [k, v] of Object.entries(prev)) {
+                        const n = Number(k)
+                        if (n < idx) next[n] = v
+                        else if (n > idx) next[n - 1] = v
+                      }
+                      return next
+                    })
+                    setCurrentIndex(prev => (prev >= questions.length - 1 ? Math.max(0, questions.length - 2) : prev))
+                  }}
+                />
                 <AdminDeleteQuestionButton
                   key={`del-${currentQ.id}`}
                   questionId={currentQ.id}
@@ -398,9 +442,12 @@ export default function MockEngineClient({ quizId, quizName, questions, userName
             </div>
 
 
-            <p className="text-lg leading-relaxed font-medium text-gray-800">
-              {sanitizeQuestionText(currentQ.questionText)}
-            </p>
+            <div className="text-lg leading-relaxed font-medium text-gray-800">
+              <FormattedQuestion
+                text={currentQ.questionText}
+                layout={currentQ.questionLayout}
+              />
+            </div>
 
             <div className="space-y-3 pt-2">
               {options.map(opt => (
@@ -610,6 +657,40 @@ export default function MockEngineClient({ quizId, quizName, questions, userName
           </div>
         </div>
       )}
+      <HideUndoToast
+        questionId={lastHidden?.question.id ?? null}
+        onUndo={() => {
+          if (!lastHidden) return
+          const { question, index, answer, status } = lastHidden
+          setQuestions(prev => {
+            if (prev.some(q => q.id === question.id)) return prev
+            const next = [...prev]
+            next.splice(Math.min(index, next.length), 0, question)
+            return next
+          })
+          setAnswers(prev => {
+            const next: Record<number, string> = {}
+            for (const [k, v] of Object.entries(prev)) {
+              const n = Number(k)
+              next[n >= index ? n + 1 : n] = v
+            }
+            if (answer !== undefined) next[index] = answer
+            return next
+          })
+          setStatuses(prev => {
+            const next: Record<number, QuestionStatus> = {}
+            for (const [k, v] of Object.entries(prev)) {
+              const n = Number(k)
+              next[n >= index ? n + 1 : n] = v
+            }
+            if (status !== undefined) next[index] = status
+            return next
+          })
+          setCurrentIndex(index)
+          setLastHidden(null)
+        }}
+        onDismiss={() => setLastHidden(null)}
+      />
     </div>
   )
 }

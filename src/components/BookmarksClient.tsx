@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { ReportQuestionButton } from '@/components/ReportQuestionButton'
 import { sanitizeQuestionText } from '@/lib/sanitizeQuestion'
+import { FormattedQuestion } from '@/components/FormattedQuestion'
 
 
 type BookmarkItem = {
@@ -35,6 +36,7 @@ type BookmarkItem = {
     optionE?: string | null
     correctAnswer: string
     explanation?: string | null
+    questionLayout?: unknown | null
     topic?: string | null
     quiz: {
       id: number
@@ -311,9 +313,13 @@ export default function BookmarksClient({ initialBookmarks, userName }: Props) {
                     </div>
 
                     {/* Question text */}
-                    <h3 className="text-base font-semibold text-gray-900 leading-relaxed mb-4">
-                      {sanitizeQuestionText(q.questionText)}
-                    </h3>
+                    <div className="text-base font-semibold text-gray-900 leading-relaxed mb-4">
+                      <FormattedQuestion
+                        text={q.questionText}
+                        layout={q.questionLayout}
+                        compact
+                      />
+                    </div>
 
                     {/* Expand/Collapse Button */}
                     <div className="flex items-center justify-between pt-2 border-t border-gray-100">

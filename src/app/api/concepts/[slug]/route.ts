@@ -23,17 +23,8 @@ export async function GET(
         chapter: {
           select: { id: true, name: true }
         },
-        audioTrack: {
-          select: {
-            id: true,
-            title: true,
-            subtitle: true,
-            audioUrl: true,
-            subCategory: true,
-            keywordTimestamps: true,
-          }
-        },
         questions: {
+          where: { isHidden: false },
           select: {
             id: true,
             questionText: true,
@@ -73,17 +64,8 @@ export async function GET(
           chapter: {
             select: { id: true, name: true }
           },
-          audioTrack: {
-            select: {
-              id: true,
-              title: true,
-              subtitle: true,
-              audioUrl: true,
-              subCategory: true,
-              keywordTimestamps: true,
-            }
-          },
           questions: {
+            where: { isHidden: false },
             select: {
               id: true,
               questionText: true,
@@ -228,33 +210,10 @@ export async function GET(
       )
     }
 
-    const { findMatchingAudioTrack } = await import('@/lib/audioRegistry')
-    let resolvedAudioTrack: any = null
-    if (concept.audioTrack) {
-      resolvedAudioTrack = {
-        id: concept.audioTrack.id,
-        title: concept.audioTrack.title,
-        subtitle: concept.audioTrack.subtitle || 'NotebookLM Audio Masterclass',
-        audioUrl: concept.audioTrack.audioUrl,
-        keywordTimestamps: concept.audioTrack.keywordTimestamps || undefined,
-      }
-    } else {
-      const regTrack = findMatchingAudioTrack(
-        concept.chapter?.name || '',
-        concept.category,
-        concept.subCategory || '',
-        concept.term
-      )
-      if (regTrack) {
-        resolvedAudioTrack = regTrack
-      }
-    }
-
     return NextResponse.json({
       concept,
       galleryImages,
-      precisionVideo,
-      resolvedAudioTrack
+      precisionVideo
     })
   } catch (error: any) {
     console.error('Error fetching concept by slug:', error)

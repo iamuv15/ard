@@ -104,3 +104,42 @@ export async function PUT(request: Request, props: { params: Promise<{ id: strin
     return NextResponse.json({ error: 'Failed to update question' }, { status: 500 })
   }
 }
+
+export async function PATCH(request: Request, props: { params: Promise<{ id: string }> }) {
+  try {
+    const params = await props.params
+    const isAdmin = await checkIsAdmin()
+
+    if (!isAdmin) {
+      return NextResponse.json({ error: 'Unauthorized. Admin privileges required.' }, { status: 401 })
+    }
+
+    const questionId = parseInt(params.id, 10)
+    if (isNaN(questionId)) {
+      return NextResponse.json({ error: 'Invalid question ID' }, { status: 400 })
+    }
+
+    const body = await request.json()
+    if (typeof body?.isHidden !== 'boolean') {
+      return NextResponse.json({ error: 'isHidden boolean is required' }, { status: 400 })
+    }
+
+    const updated = await prisma.question.update({
+      where: { id: questionId },
+      data: {
+        isHidden: body.isHidden,
+        hiddenAt: body.isHidden ? new Date() : null,
+      },
+      select: {
+        id: true,
+        isHidden: true,
+        hiddenAt: true,
+      },
+    })
+
+    return NextResponse.json({ success: true, question: updated })
+  } catch (error) {
+    console.error('Error toggling question visibility:', error)
+    return NextResponse.json({ error: 'Failed to update question visibility' }, { status: 500 })
+  }
+}

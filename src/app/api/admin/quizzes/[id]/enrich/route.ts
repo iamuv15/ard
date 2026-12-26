@@ -2,6 +2,11 @@ import { NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { cookies } from 'next/headers'
 import { callGemini } from '@/lib/terminologyEngine'
+import {
+  looksLikeTabularQuestion,
+  parseQuestionLayout,
+  verifyAiQuestionLayout,
+} from '@/lib/questionLayout'
 
 async function checkAdminAuth() {
   const cookieStore = await cookies()
@@ -123,9 +128,16 @@ CONCEPT ATTRIBUTION RULES:
     }
 
 
+    const tableExtractionIds = new Set(
+      targetQuestions
+        .filter(q => !parseQuestionLayout(q.questionText) && looksLikeTabularQuestion(q.questionText))
+        .map(q => q.id)
+    )
+    const hasTableCandidates = !isTagOnly && tableExtractionIds.size > 0
+
     const batchItems = targetQuestions.map((q, idx) => `
 [QUESTION_${idx + 1}]
-ID: ${q.id}
+ID: ${q.id}${tableExtractionIds.has(q.id) ? '\nNEEDS_TABLE_EXTRACTION: true' : ''}
 Question: ${q.questionText}
 Options:
 A: ${q.optionA}
@@ -136,6 +148,10 @@ ${q.optionE ? `E: ${q.optionE}` : ''}
 Correct Answer: ${q.correctAnswer}
 Current Raw Explanation: ${q.explanation || 'None provided'}
 `).join('\n')
+
+    const tablePromptSection = hasTableCandidates
+      ? `\nTABULAR QUESTION EXTRACTION (ONLY for questions marked NEEDS_TABLE_EXTRACTION: true):\n- If the question is a "Match the following" / two-list table, extract it VERBATIM into "questionLayout":\n  { "type": "match_table", "intro": "...", "footer": "...optional...", "headers": ["List I", "List II"], "left": [{ "key": "A", "text": "..." }], "right": [{ "key": "1", "text": "..." }] }\n- Do NOT paraphrase, rewrite, or alter any item text — copy verbatim from the Question.\n- Otherwise return "questionLayout": null.\n`
+      : ''
 
     const prompt = isTagOnly
       ? `You are an expert exam concept classifier.
@@ -173,14 +189,14 @@ STRICT EXPLANATION GUIDELINES:
    - Use **bold** for key concepts, essential numbers, and the correct option.
    - Use *italics* for botanical / scientific names (e.g. *Oryza sativa*) and Latin terminology.
    - Use a blockquote (> 💡 **Exam Pointer:** ...) for high-yield tips or takeaways if applicable.
-${taxonomyPromptSection}
+${taxonomyPromptSection}${tablePromptSection}
 Output strictly valid JSON matching this schema:
 {
   "results": [
     {
       "id": number,
       "formattedExplanation": "Structured markdown explanation with tables, bold, bullets, and line breaks",
-      "testedConceptSlugs": ["slug-1", "slug-2"]
+      "testedConceptSlugs": ["slug-1", "slug-2"]${hasTableCandidates ? ',\n      "questionLayout": null' : ''}
     }
   ]
 }
@@ -229,11 +245,17 @@ ${batchItems}`
                 }
               })
             } else if (item.formattedExplanation) {
+              const sourceQ = targetQuestions.find(q => q.id === item.id)
+              const verifiedLayout =
+                sourceQ && tableExtractionIds.has(sourceQ.id)
+                  ? verifyAiQuestionLayout(sourceQ.questionText, item.questionLayout)
+                  : null
               await prisma.question.update({
                 where: { id: item.id },
                 data: {
                   explanation: item.formattedExplanation.trim(),
                   isEnriched: true,
+                  ...(verifiedLayout ? { questionLayout: verifiedLayout as any } : {}),
                   ...(chapterConcepts.length > 0 ? {
                     concepts: {
                       set: matchedConceptIds.map(id => ({ id }))

@@ -26,6 +26,7 @@ import { SimplifyExplanationButton } from '@/components/SimplifyExplanationButto
 import { AdminReEnrichButton } from '@/components/admin/AdminReEnrichButton'
 import { AdminSendToSheetButton } from '@/components/admin/AdminSendToSheetButton'
 import { sanitizeQuestionText } from '@/lib/sanitizeQuestion'
+import { FormattedQuestion } from '@/components/FormattedQuestion'
 import { triggerGlobalSearch } from '@/components/concepts/GlobalConceptSearch'
 
 type Concept = {
@@ -47,6 +48,7 @@ type Question = {
   explanation?: string | null
   simpleExplanation?: string | null
   correctAnswer: string
+  questionLayout?: unknown | null
   topic?: string | null
   concepts?: Concept[]
 }
@@ -540,7 +542,21 @@ export default function AnalysisClient({ quizId, quizName, chapterId, chapterNam
                     </div>
                   </div>
 
-                  <p className="text-[15px] font-medium mb-5 text-gray-800 leading-relaxed">{sanitizeQuestionText(q.questionText)}</p>
+                  <div className="text-[15px] font-medium mb-5 text-gray-800 leading-relaxed">
+                    <FormattedQuestion
+                      text={q.questionText}
+                      layout={q.questionLayout}
+                      correctAnswerText={
+                        correctAns === 'A' ? q.optionA
+                        : correctAns === 'B' ? q.optionB
+                        : correctAns === 'C' ? q.optionC
+                        : correctAns === 'D' ? q.optionD
+                        : correctAns === 'E' ? (q.optionE ?? '')
+                        : ''
+                      }
+                      showMatchSummary
+                    />
+                  </div>
 
                   {/* Options */}
                   <div className="space-y-2 mb-4">

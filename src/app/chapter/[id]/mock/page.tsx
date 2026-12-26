@@ -43,7 +43,7 @@ export default async function ChapterMockExamPage(props: {
   const limitParam = typeof searchParams.limit === 'string' ? searchParams.limit : null
   const orderParam = typeof searchParams.order === 'string' ? searchParams.order : 'shuffle'
 
-  const whereClause: any = { quiz: { chapterId } }
+  const whereClause: any = { isHidden: false, quiz: { chapterId } }
   if (difficultyParam && ['EASY', 'MEDIUM', 'HARD'].includes(difficultyParam)) {
     whereClause.difficulty = difficultyParam
   }

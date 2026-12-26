@@ -24,6 +24,7 @@ import {
 } from 'lucide-react'
 import { sanitizeQuestionText } from '@/lib/sanitizeQuestion'
 import { FormattedExplanation } from '@/components/FormattedExplanation'
+import { FormattedQuestion } from '@/components/FormattedQuestion'
 import { VoiceTutorBar } from '@/components/voice/VoiceTutorBar'
 import { useVoiceTutor } from '@/lib/useVoiceTutor'
 import { ConceptDossierModal } from '@/components/concepts/ConceptDossierModal'
@@ -47,6 +48,7 @@ type DailyQuestionItem = {
   isFlagged: boolean
   answeredAt: string | null
   questionText: string
+  questionLayout?: unknown | null
   optionA: string
   optionB: string
   optionC: string
@@ -854,9 +856,22 @@ export default function DailyQuizPage() {
                       )}
                     </div>
 
-                    <p className="text-sm sm:text-base font-bold text-stone-900 leading-relaxed">
-                      {sanitizeQuestionText(q.questionText)}
-                    </p>
+                    <div className="text-sm sm:text-base font-bold text-stone-900 leading-relaxed">
+                      <FormattedQuestion
+                        text={q.questionText}
+                        layout={q.questionLayout}
+                        correctAnswerText={
+                          q.correctAnswer === 'A' ? q.optionA
+                          : q.correctAnswer === 'B' ? q.optionB
+                          : q.correctAnswer === 'C' ? q.optionC
+                          : q.correctAnswer === 'D' ? q.optionD
+                          : q.correctAnswer === 'E' ? (q.optionE ?? '')
+                          : ''
+                        }
+                        showMatchSummary
+                        compact
+                      />
+                    </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {qOpts.map((opt) => {
@@ -1276,9 +1291,12 @@ export default function DailyQuizPage() {
                 </button>
               </div>
 
-              <h2 className="text-lg sm:text-xl font-bold text-stone-900 leading-relaxed mb-6">
-                {sanitizeQuestionText(currentQ.questionText)}
-              </h2>
+              <div className="text-lg sm:text-xl font-bold text-stone-900 leading-relaxed mb-6">
+                <FormattedQuestion
+                  text={currentQ.questionText}
+                  layout={currentQ.questionLayout}
+                />
+              </div>
 
               <div className="space-y-3">
                 {options.map((opt) => {

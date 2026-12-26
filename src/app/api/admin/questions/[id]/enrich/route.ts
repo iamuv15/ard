@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { cookies } from 'next/headers'
+import {
+  looksLikeTabularQuestion,
+  parseQuestionLayout,
+  verifyAiQuestionLayout,
+} from '@/lib/questionLayout'
 
 async function checkAdminAuth() {
   const cookieStore = await cookies()
@@ -82,6 +87,25 @@ CONCEPT ATTRIBUTION RULES:
     const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash'
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`
 
+    const needsAiTableExtraction =
+      !parseQuestionLayout(question.questionText) &&
+      looksLikeTabularQuestion(question.questionText)
+
+    const tablePromptSection = needsAiTableExtraction
+      ? `\nTABULAR QUESTION EXTRACTION (Fallback because automatic parser could not cleanly split this question):\n- If this question is a "Match the following" / two-list comparison table, extract it VERBATIM into "questionLayout" with:\n  { "type": "match_table", "intro": "...", "footer": "...optional...", "headers": ["List I", "List II"], "left": [{ "key": "A", "text": "..." }], "right": [{ "key": "1", "text": "..." }] }\n- Do NOT paraphrase, rewrite, correct, or add words to any item text — copy verbatim from Question.\n- If it is actually a normal MCQ (not a table/list match question), set "questionLayout": null.\n`
+      : ''
+
+    const schemaSnippet = needsAiTableExtraction
+      ? `{
+  "formattedExplanation": "Structured markdown explanation with tables, bold, bullets, and line breaks",
+  "testedConceptSlugs": ["slug-1", "slug-2"],
+  "questionLayout": null
+}`
+      : `{
+  "formattedExplanation": "Structured markdown explanation with tables, bold, bullets, and line breaks",
+  "testedConceptSlugs": ["slug-1", "slug-2"]
+}`
+
     const prompt = `You are an expert exam content editor and educational formatter.
 Your task is to REFORMAT and VISUALLY ENHANCE the explanation for this multiple-choice question, and attribute directly tested concepts from the chapter taxonomy.
 
@@ -98,11 +122,8 @@ STRICT GUIDELINES:
    - Use *italics* for botanical / scientific names (e.g. *Oryza sativa*) and Latin terminology.
    - Use a blockquote (> 💡 **Exam Pointer:** ...) for high-yield exam takeaways or crucial rules if applicable.
 5. Output strictly valid JSON matching this schema:
-{
-  "formattedExplanation": "Structured markdown explanation with tables, bold, bullets, and line breaks",
-  "testedConceptSlugs": ["slug-1", "slug-2"]
-}
-${taxonomyPromptSection}
+${schemaSnippet}
+${taxonomyPromptSection}${tablePromptSection}
 QUESTION:
 Question: ${question.questionText}
 Options:
@@ -170,11 +191,16 @@ Current Raw Explanation: ${question.explanation || 'None provided'}
       }
     }
 
+    const verifiedLayout = needsAiTableExtraction
+      ? verifyAiQuestionLayout(question.questionText, parsed.questionLayout)
+      : null
+
     const updated = await prisma.question.update({
       where: { id: questionId },
       data: {
         explanation: formattedExplanation,
         isEnriched: true,
+        ...(verifiedLayout ? { questionLayout: verifiedLayout as any } : {}),
         ...(chapterConcepts.length > 0 ? {
           concepts: {
             set: matchedConceptIds.map(id => ({ id }))
@@ -197,6 +223,7 @@ Current Raw Explanation: ${question.explanation || 'None provided'}
       success: true,
       explanation: updated.explanation,
       isEnriched: true,
+      questionLayout: updated.questionLayout,
       concepts: updated.concepts,
       message: 'Explanation successfully reformatted and concepts tagged!'
     })

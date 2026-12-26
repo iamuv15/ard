@@ -51,7 +51,6 @@ export async function GET(request: NextRequest) {
         definition: string
         aliases: string[]
         relatedTerms: string[]
-        audioTrackId: string | null
         chapterId: number
         chapterName: string
         simScore: number
@@ -67,7 +66,6 @@ export async function GET(request: NextRequest) {
         c.definition,
         c.aliases,
         c."relatedTerms",
-        c."audioTrackId",
         c."chapterId",
         ch.name AS "chapterName",
         GREATEST(
@@ -112,7 +110,6 @@ export async function GET(request: NextRequest) {
           definition: true,
           aliases: true,
           relatedTerms: true,
-          audioTrackId: true,
           chapterId: true,
           chapter: { select: { name: true } },
         },
@@ -155,7 +152,6 @@ export async function GET(request: NextRequest) {
             definition: item.definition,
             aliases: item.aliases || [],
             relatedTerms: item.relatedTerms || [],
-            audioTrackId: item.audioTrackId,
             chapterId: item.chapterId,
             chapterName: item.chapter.name,
             simScore: bestScore,
@@ -251,7 +247,6 @@ export async function GET(request: NextRequest) {
         subCategory: m.subCategory,
         definition: m.definition,
         aliases: m.aliases || [],
-        hasAudio: Boolean(m.audioTrackId),
         chapterId: m.chapterId,
         chapterName: m.chapterName,
       })),

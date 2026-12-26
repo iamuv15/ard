@@ -5,6 +5,7 @@ import { ChapterList } from '@/components/admin/ChapterList'
 import { CreateChapterForm } from '@/components/admin/CreateChapterForm'
 import { UserManagement } from '@/components/admin/UserManagement'
 import { QuestionReportsHub } from '@/components/admin/QuestionReportsHub'
+import { HiddenQuestionsPanel } from '@/components/admin/HiddenQuestionsPanel'
 import Link from 'next/link'
 import { Brain, ArrowRight, FileText } from 'lucide-react'
 
@@ -109,6 +110,9 @@ export default async function AdminDashboard() {
           </div>
           <QuestionReportsHub />
         </div>
+
+        {/* Hidden Questions Management Panel (Admin Only) */}
+        <HiddenQuestionsPanel />
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           <div className="space-y-8">

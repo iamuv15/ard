@@ -22,6 +22,7 @@ export async function GET(request: Request) {
       const cIds = conceptIdsParam.split(',').map(s => parseInt(s.trim(), 10)).filter(n => !isNaN(n))
       if (cIds.length > 0) {
         const whereCond: any = {
+          isHidden: false,
           concepts: {
             some: { id: { in: cIds } }
           }
@@ -70,10 +71,13 @@ export async function GET(request: Request) {
       if (ids.length > 0) {
         whereClause.questionId = { in: ids }
       }
+      whereClause.question = { isHidden: false }
     } else if (quizId) {
-      whereClause.question = { quizId: parseInt(quizId, 10) }
+      whereClause.question = { isHidden: false, quizId: parseInt(quizId, 10) }
     } else if (chapterId) {
-      whereClause.question = { quiz: { chapterId: parseInt(chapterId, 10) } }
+      whereClause.question = { isHidden: false, quiz: { chapterId: parseInt(chapterId, 10) } }
+    } else {
+      whereClause.question = { isHidden: false }
     }
 
     const mistakes = await prisma.userMistake.findMany({

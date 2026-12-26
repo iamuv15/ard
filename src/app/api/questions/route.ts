@@ -61,7 +61,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'quizId, chapterId, or ids is required' }, { status: 400 })
     }
 
-    const whereClause: any = {}
+    const whereClause: any = { isHidden: false }
     if (quizIdParam) {
       whereClause.quizId = parseInt(quizIdParam, 10)
     }
@@ -132,7 +132,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'ids or chapterId is required' }, { status: 400 })
     }
 
-    const whereClause: any = {}
+    const whereClause: any = { isHidden: false }
     if (ids.length > 0) {
       whereClause.id = { in: ids }
     }

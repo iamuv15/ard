@@ -15,13 +15,10 @@ import {
   ImageIcon,
   CheckCircle2,
   AlertCircle,
-  RotateCcw,
-  Headphones
+  RotateCcw
 } from 'lucide-react'
 import { FormattedExplanation } from '@/components/FormattedExplanation'
 import { sanitizeQuestionText } from '@/lib/sanitizeQuestion'
-import { ConceptAudioPlayer } from '@/components/concepts/ConceptAudioPlayer'
-import type { AudioTrack } from '@/lib/audioRegistry'
 
 export interface ConceptDetail {
   id: number
@@ -66,7 +63,6 @@ export function ConceptDossierModal({
   onSelectRelatedTerm
 }: ConceptDossierModalProps) {
   const [concept, setConcept] = useState<ConceptDetail | null>(null)
-  const [resolvedAudioTrack, setResolvedAudioTrack] = useState<AudioTrack | null>(null)
   const [loading, setLoading] = useState(false)
   const [activeTab, setActiveTab] = useState<'notes' | 'mcqs'>('notes')
   const [userAnswers, setUserAnswers] = useState<Record<number, string>>({})
@@ -98,14 +94,12 @@ export function ConceptDossierModal({
     let cancelled = false
     setLoading(true)
     setUserAnswers({})
-    setResolvedAudioTrack(null)
     const url = `/ard/api/concepts/${encodeURIComponent(slug)}${chapterId ? `?chapterId=${chapterId}` : ''}`
     fetch(url)
       .then(res => res.json())
       .then(data => {
         if (!cancelled && data.concept) {
           setConcept(data.concept)
-          setResolvedAudioTrack(data.resolvedAudioTrack || null)
         }
       })
       .catch(err => console.error('Failed to load concept detail', err))
@@ -254,20 +248,6 @@ export function ConceptDossierModal({
                   {concept.definition}
                 </p>
               </div>
-
-              {/* Linked Audio Masterclass (exclusively inside keyword lookup popup) */}
-              {resolvedAudioTrack && (
-                <div className="rounded-2xl border border-indigo-200/80 bg-indigo-50/40 p-3 space-y-2">
-                  <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-indigo-700 px-1">
-                    <Headphones className="w-3.5 h-3.5" />
-                    <span>Related Audio Masterclass</span>
-                  </div>
-                  <ConceptAudioPlayer
-                    track={resolvedAudioTrack}
-                    currentKeyword={concept.term}
-                  />
-                </div>
-              )}
 
               {/* Visual Media & Field Demo Section */}
               {(concept.imageUrl || concept.videoUrl) && (

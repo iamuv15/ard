@@ -14,11 +14,11 @@ export async function GET(request: Request) {
     const chapterId = searchParams.get('chapterId')
     const quizId = searchParams.get('quizId')
 
-    const where: any = { userId: session.id }
+    const where: any = { userId: session.id, question: { isHidden: false } }
     if (quizId) {
-      where.question = { quizId: parseInt(quizId, 10) }
+      where.question = { isHidden: false, quizId: parseInt(quizId, 10) }
     } else if (chapterId) {
-      where.question = { quiz: { chapterId: parseInt(chapterId, 10) } }
+      where.question = { isHidden: false, quiz: { chapterId: parseInt(chapterId, 10) } }
     }
 
     const bookmarks = await prisma.userBookmark.findMany({

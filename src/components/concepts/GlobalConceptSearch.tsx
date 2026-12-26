@@ -6,7 +6,6 @@ import {
   X,
   Loader2,
   ExternalLink,
-  Headphones,
   Sparkles,
   BookOpen,
   ArrowRight,
@@ -21,7 +20,6 @@ type SearchMatch = {
   subCategory: string | null
   definition: string
   aliases: string[]
-  hasAudio: boolean
   chapterId: number
   chapterName: string
 }
@@ -204,11 +202,6 @@ export function GlobalConceptSearch() {
                               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
                                 {m.chapterName}
                               </span>
-                              {m.hasAudio && (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-700">
-                                  <Headphones className="w-3 h-3" /> Audio
-                                </span>
-                              )}
                             </div>
                             <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
                               {m.definition}
