@@ -65,6 +65,17 @@ function canonicalizeSubtopic(sub, chapterId) {
     if (/instrument|meteorolog|hygrometer|remote\s*sensing/.test(l)) return 'Agromet Instruments & Tech'
     return s
   }
+  if (chapterId === 16) {
+    if (/erosion|conservation|contour|bund|ridg|watershed|terrac|strip|windbreak|shelterbelt|gully/.test(l)) return 'Soil Erosion & Conservation'
+    if (/problem|salin|sodic|alkali|acid\s*soil|reclam|gypsum|lime|salt[\s-]*affect|degradation/.test(l)) return 'Problematic Soils & Reclamation'
+    if (/soil\s*health|scheme|card|shm|nmsa/.test(l)) return 'Soil Health Card & Schemes'
+    if (/classif|order|soils?\s*of\s*india|black\s*soil|red\s*soil|alluvial|laterite|vertisol|alfisol|entisol|inceptisol|distribution/.test(l)) return 'Soils of India & Classification'
+    if (/formation|weather|petrolog|rock|mineral|horizon|profile|pedolog|parent\s*material|dokuchaev/.test(l)) return 'Soil Formation, Rocks & Horizons'
+    if (/texture|structure|sand|silt|clay\s*mineral|colloid|cec|exchange|organic|humus|compost|vermicompost|c:n/.test(l)) return 'Soil Texture, Colloids & Organic Matter'
+    if (/water|moisture|hygroscop|capillary|field\s*capacity|wilting|pf\s*curve|tensiometer|infiltrat|percolat|drainage/.test(l)) return 'Soil Water & Moisture Constants'
+    if (/physical|chemical|porosit|density|ec\b|electrical\s*conductivity|ph\b|colour|color|temperature|aeration|nutrient|fertilizer/.test(l)) return 'Soil Properties & Chemistry'
+    return s
+  }
   return s
 }
 
@@ -149,6 +160,38 @@ const EVERGREEN_RULES_BY_CHAPTER = {
       preferMustDo: false,
     },
   ],
+  16: [
+    {
+      name: 'Soil Health Card & Flagship Schemes',
+      re: /\b(soil\s*health\s*card|\bshc\b|nmsa|soil\s*health\s*management|nabard|12\s*parameters|2015.*soil)\b/i,
+      preferMustDo: true,
+    },
+    {
+      name: 'Problematic Soils (Saline / Sodic / Acid) & Reclamation',
+      re: /\b(saline[\s-]*sodic|saline[\s-]*alkali|sodic\s*soil|alkali\s*soil|acid\s*soil|gypsum|lime\s*requirement|esp\b|sar\b|usar|reh|kallar|reclamation\s*of)\b/i,
+      preferMustDo: true,
+    },
+    {
+      name: 'Water Erosion Stages & Conservation',
+      re: /\b(splash\s*erosion|sheet\s*erosion|rill\s*erosion|gully\s*erosion|contour\s*bund|contour\s*farming|tied\s*ridg|watershed|usle|shelterbelt|bench\s*terrac)\b/i,
+      preferMustDo: true,
+    },
+    {
+      name: 'Major Soils of India & Soil Orders',
+      re: /\b(alluvial\s*soil|black\s*cotton\s*soil|black\s*soil|red\s*soil|laterite\s*soil|regur|vertisol|inceptisol|alfisol|entisol|mollisol|oxisol|aridisol|bhangar|khadar)\b/i,
+      preferMustDo: true,
+    },
+    {
+      name: 'Core Soil Physics & Water Constants',
+      re: /\b(particle\s*density|bulk\s*density|porosity|electrical\s*conductivity|2\.65|1\.33|field\s*capacity|wilting\s*point|hygroscopic|capillary\s*water|gravitational\s*water|soil\s*texture|loamy\s*soil|clay\s*mineral|montmorillonite|kaolinite|illite|cec\b|cation\s*exchange)\b/i,
+      preferMustDo: false,
+    },
+    {
+      name: 'Soil Formation, Weathering & Organic Matter',
+      re: /\b(dokuchaev|pedology|edaphology|soil\s*horizon|o\s*horizon|a\s*horizon|b\s*horizon|vermicompost|c\s*:\s*n\s*ratio|humus|sedimentary\s*rock|igneous\s*rock|metamorphic\s*rock)\b/i,
+      preferMustDo: false,
+    },
+  ],
 }
 
 const CHAPTER_SPECIFIC_PROMPT_NOTES = {
@@ -174,6 +217,16 @@ SPECIFIC CALIBRATION FOR BASICS OF AGRICULTURE:
   * Major revolutions (Green, White, Blue, Yellow, Silver, Golden, Sweet), approved GM crops (Bt cotton), core agromet instruments (hygrometer, etc.).
 - Related proximity matches (other agricultural instruments, basic plant physiology/morphology, marketing/economics terms, branches of agriculture, major ICAR/global institutes & days) -> "High Yield".
 - Obscure historical trivia, hyper-detailed textbook taxonomy, niche botany/cell-organelle minutiae -> "Optional".`,
+  16: `
+SPECIFIC CALIBRATION FOR SOIL (LARGE CHAPTER — 1,048 Qs, KEEP MUST DO SHARP ~15–20%!):
+- High-priority staples eligible for "Must Do":
+  * Water erosion stages (splash -> sheet -> rill -> gully), contour farming/bunding slope limits, tied ridging, watershed management.
+  * Problematic soils (saline, sodic/alkali, saline-sodic EC/ESP/pH thresholds, local names Usar/Reh/Kallar, gypsum/lime reclamation).
+  * Soil Health Card (12 parameters, launch year 2015, NMSA/SHM).
+  * Major soils of India (Alluvial/Khadar/Bhangar, Black/Regur/Vertisol, Red iron-oxide, Laterite) & largest area coverage.
+  * Core physical/chemical constants: Bulk density (1.33 g/cm³), Particle density (2.65 g/cm³), porosity formula, EC SI unit (dSm⁻¹), loamy texture, vermicomposting.
+- Related proximity matches (other USDA soil orders, clay minerals 1:1 vs 2:1, CEC, soil water constants like field capacity/wilting point/pF, rocks & weathering processes, horizons, C:N ratio, fertilizers/nutrients) -> "High Yield".
+- Obscure mineralogy (Bowen's series, rare mineral hardness), complex USLE/Darcy/Stokes/gypsum-math derivations, hyper-granular regional soil trivia, or secondary angles -> "Optional".`,
 }
 
 function matchEvergreen(text, chapterId) {

@@ -1,0 +1,153 @@
+{
+  "generatedAt": "2026-12-27T12:44:11.122Z",
+  "chapterId": 16,
+  "chapterName": "Soil",
+  "model": "gemini-3.5-flash-lite",
+  "totalQuestions": 1048,
+  "taggedCount": 1048,
+  "counts": {
+    "MUST_DO": 273,
+    "HIGH_YIELD": 555,
+    "OPTIONAL": 220
+  },
+  "evergreenCount": 242,
+  "evergreenPromoted": 17,
+  "dedupedToHY": 26,
+  "dedupedToOP": 0,
+  "gaps": [
+    {
+      "subtopic": "Soil Erosion & Conservation",
+      "pyqHits": 7,
+      "pyqYears": [
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "ardshalaTotal": 147,
+      "mustDo": 49,
+      "highYield": 78,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Contour farming for slope erosion control",
+        "Tied ridging mechanism for soil moisture conservation",
+        "Contour bunding application slope limit",
+        "Sequential stages of water erosion"
+      ]
+    },
+    {
+      "subtopic": "Problematic Soils & Reclamation",
+      "pyqHits": 4,
+      "pyqYears": [
+        2023,
+        2025
+      ],
+      "ardshalaTotal": 160,
+      "mustDo": 59,
+      "highYield": 67,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Local names of saline-alkali soils",
+        "EC and pH of saline-sodic soil",
+        "High-saline soil salt concentration threshold",
+        "Soil salinization definition and mechanism"
+      ]
+    },
+    {
+      "subtopic": "Soils of India & Classification",
+      "pyqHits": 4,
+      "pyqYears": [
+        2021,
+        2022,
+        2024,
+        2025
+      ],
+      "ardshalaTotal": 101,
+      "mustDo": 37,
+      "highYield": 52,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Black soil characteristics and Deccan distribution",
+        "Major soil group by geographic coverage",
+        "Loamy soil textural composition and retention",
+        "Iron diffusion as cause of red color in red soil"
+      ]
+    },
+    {
+      "subtopic": "Soil Properties & Chemistry",
+      "pyqHits": 3,
+      "pyqYears": [
+        2021,
+        2023
+      ],
+      "ardshalaTotal": 277,
+      "mustDo": 53,
+      "highYield": 152,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Electrical conductivity standard SI unit",
+        "Particle density variation across soil textures",
+        "Definition of soil porosity and pore space"
+      ]
+    },
+    {
+      "subtopic": "Soil Health Card & Schemes",
+      "pyqHits": 2,
+      "pyqYears": [
+        2022,
+        2025
+      ],
+      "ardshalaTotal": 18,
+      "mustDo": 13,
+      "highYield": 5,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Soil Health Card parameters and launch year",
+        "Soil Health Card scheme objective"
+      ]
+    },
+    {
+      "subtopic": "Soil Formation, Rocks & Horizons",
+      "pyqHits": 2,
+      "pyqYears": [
+        2023
+      ],
+      "ardshalaTotal": 96,
+      "mustDo": 14,
+      "highYield": 58,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Hydration chemical weathering process in minerals",
+        "Sedimentary rock formation via weathering"
+      ]
+    },
+    {
+      "subtopic": "Soil Texture, Colloids & Organic Matter",
+      "pyqHits": 1,
+      "pyqYears": [
+        2022
+      ],
+      "ardshalaTotal": 163,
+      "mustDo": 26,
+      "highYield": 90,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Vermicomposting process using earthworms"
+      ]
+    },
+    {
+      "subtopic": "Soil Water & Moisture Constants",
+      "pyqHits": 1,
+      "pyqYears": [
+        2022
+      ],
+      "ardshalaTotal": 78,
+      "mustDo": 22,
+      "highYield": 50,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Soil moisture hygroscopicity concept"
+      ]
+    }
+  ]
+}
