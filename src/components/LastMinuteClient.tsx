@@ -147,6 +147,32 @@ function formatClock(sec: number) {
   return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`
 }
 
+function getPaginationItems(currentIdx: number, total: number): Array<number | 'ellipsis'> {
+  if (total <= 11) {
+    return Array.from({ length: total }, (_, i) => i)
+  }
+  const cur = currentIdx
+  const pages = new Set<number>([0, total - 1, cur])
+  for (let d = -2; d <= 2; d++) {
+    const p = cur + d
+    if (p > 0 && p < total - 1) pages.add(p)
+  }
+  // Keep edge runs clean near start/end
+  if (cur <= 3) {
+    for (let i = 0; i < Math.min(6, total); i++) pages.add(i)
+  }
+  if (cur >= total - 4) {
+    for (let i = Math.max(0, total - 6); i < total; i++) pages.add(i)
+  }
+  const sorted = Array.from(pages).sort((a, b) => a - b)
+  const out: Array<number | 'ellipsis'> = []
+  for (let i = 0; i < sorted.length; i++) {
+    if (i > 0 && sorted[i] - sorted[i - 1] > 1) out.push('ellipsis')
+    out.push(sorted[i])
+  }
+  return out
+}
+
 function shuffleArray<T>(items: T[]): T[] {
   const copy = [...items]
   for (let i = copy.length - 1; i > 0; i--) {
@@ -188,6 +214,7 @@ export default function LastMinuteClient() {
   const [expandedSubtopics, setExpandedSubtopics] = useState<Record<string, boolean>>({})
   const [showGaps, setShowGaps] = useState(false)
   const [passageCollapsed, setPassageCollapsed] = useState(false)
+  const [jumpInput, setJumpInput] = useState('')
 
   // Active quiz/practice session
   const [session, setSession] = useState<{
@@ -612,7 +639,112 @@ export default function LastMinuteClient() {
           </div>
         </header>
 
-        <main className="max-w-7xl w-full mx-auto px-4 lg:px-6 py-6 flex-1 space-y-5">
+        <main className="max-w-7xl w-full mx-auto px-4 lg:px-6 py-5 flex-1 space-y-5">
+          {/* Clean Top Single-Row Pagination Bar */}
+          <div className="bg-white border border-slate-200 rounded-xl px-3 py-2 shadow-2xs flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+              <button
+                disabled={session.currentIndex === 0}
+                onClick={() =>
+                  setSession(prev =>
+                    prev ? { ...prev, currentIndex: Math.max(0, prev.currentIndex - 1) } : prev
+                  )
+                }
+                aria-label="Previous question"
+                className="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-35 flex items-center justify-center text-slate-600 shrink-0"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+
+              {getPaginationItems(session.currentIndex, totalQ).map((entry, i) => {
+                if (entry === 'ellipsis') {
+                  return (
+                    <span
+                      key={`e-${i}`}
+                      className="px-1.5 text-xs font-bold text-slate-400 select-none shrink-0"
+                    >
+                      …
+                    </span>
+                  )
+                }
+                const item = session.questions[entry]
+                const isCur = entry === session.currentIndex
+                const ans = session.answers[entry]
+                let cls = 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                if (session.mode === 'PRACTICE' && ans) {
+                  cls =
+                    ans === item.correctAnswer
+                      ? 'bg-emerald-500 text-white border-emerald-500'
+                      : 'bg-rose-500 text-white border-rose-500'
+                } else if (ans) {
+                  cls = 'bg-indigo-500 text-white border-indigo-500'
+                }
+                if (isCur) {
+                  cls = ans
+                    ? `${cls} ring-2 ring-slate-900 ring-offset-1`
+                    : 'bg-slate-900 text-white border-slate-900'
+                }
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() =>
+                      setSession(prev => (prev ? { ...prev, currentIndex: entry } : prev))
+                    }
+                    className={`min-w-8 h-8 px-2 rounded-lg border text-xs font-bold tabular-nums transition-all shrink-0 ${cls}`}
+                  >
+                    {entry + 1}
+                  </button>
+                )
+              })}
+
+              <button
+                disabled={session.currentIndex >= totalQ - 1}
+                onClick={() =>
+                  setSession(prev =>
+                    prev
+                      ? { ...prev, currentIndex: Math.min(totalQ - 1, prev.currentIndex + 1) }
+                      : prev
+                  )
+                }
+                aria-label="Next question"
+                className="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-35 flex items-center justify-center text-slate-600 shrink-0"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+
+            {totalQ > 11 && (
+              <form
+                onSubmit={e => {
+                  e.preventDefault()
+                  const num = parseInt(jumpInput, 10)
+                  if (!isNaN(num) && num >= 1 && num <= totalQ) {
+                    setSession(prev => (prev ? { ...prev, currentIndex: num - 1 } : prev))
+                    setJumpInput('')
+                  }
+                }}
+                className="flex items-center gap-1.5 shrink-0"
+              >
+                <span className="text-[11px] font-bold text-slate-400">Go to</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={totalQ}
+                  value={jumpInput}
+                  onChange={e => setJumpInput(e.target.value)}
+                  placeholder={`1–${totalQ}`}
+                  className="w-16 h-7 px-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                />
+                <button
+                  type="submit"
+                  className="h-7 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-bold"
+                >
+                  Go
+                </button>
+              </form>
+            )}
+          </div>
+
           {caseStudy ? (
             /* ===== CASE STUDY DESKTOP SPLIT VIEW (Left sticky passage | Right question + options + explainer) ===== */
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -771,7 +903,7 @@ export default function LastMinuteClient() {
             </div>
           )}
 
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center justify-between gap-3 pt-1">
             <button
               disabled={session.currentIndex === 0}
               onClick={() =>
@@ -779,36 +911,14 @@ export default function LastMinuteClient() {
                   prev ? { ...prev, currentIndex: Math.max(0, prev.currentIndex - 1) } : prev
                 )
               }
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-700 disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-bold text-slate-700 disabled:opacity-40"
             >
               <ChevronLeft className="w-4 h-4" /> Previous
             </button>
 
-            <div className="flex flex-wrap justify-center gap-1 max-w-md">
-              {session.questions.map((item, idx) => {
-                const isCur = idx === session.currentIndex
-                const ans = session.answers[idx]
-                let dotCls = 'bg-slate-200 text-slate-600'
-                if (session.mode === 'PRACTICE' && ans) {
-                  dotCls =
-                    ans === item.correctAnswer
-                      ? 'bg-emerald-500 text-white'
-                      : 'bg-rose-500 text-white'
-                } else if (ans) {
-                  dotCls = 'bg-indigo-500 text-white'
-                }
-                if (isCur) dotCls += ' ring-2 ring-slate-900 ring-offset-1'
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => setSession(prev => (prev ? { ...prev, currentIndex: idx } : prev))}
-                    className={`w-6 h-6 rounded-md text-[10px] font-bold ${dotCls}`}
-                  >
-                    {idx + 1}
-                  </button>
-                )
-              })}
-            </div>
+            <span className="text-xs font-semibold text-slate-500 tabular-nums">
+              {answeredCount} of {totalQ} answered
+            </span>
 
             {session.currentIndex < totalQ - 1 ? (
               <button
