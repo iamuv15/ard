@@ -1,0 +1,240 @@
+{
+  "generatedAt": "2026-12-27T12:18:59.990Z",
+  "chapterId": 17,
+  "chapterName": "Agronomy",
+  "model": "gemini-3.5-flash-lite",
+  "totalQuestions": 296,
+  "taggedCount": 296,
+  "counts": {
+    "MUST_DO": 101,
+    "HIGH_YIELD": 158,
+    "OPTIONAL": 37
+  },
+  "evergreenCount": 81,
+  "evergreenPromoted": 9,
+  "dedupedToHY": 0,
+  "dedupedToOP": 0,
+  "gaps": [
+    {
+      "subtopic": "Cropping Systems & Patterns",
+      "pyqHits": 6,
+      "pyqYears": [
+        2021,
+        2023,
+        2024,
+        2025
+      ],
+      "ardshalaTotal": 37,
+      "mustDo": 16,
+      "highYield": 21,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Characteristics of intercropping systems",
+        "Complementary intensive intercropping system definition",
+        "Definition of intercropping in cropping systems",
+        "Smother crop definition and weed suppression"
+      ]
+    },
+    {
+      "subtopic": "Organic & Natural Farming",
+      "pyqHits": 5,
+      "pyqYears": [
+        2021,
+        2024
+      ],
+      "ardshalaTotal": 10,
+      "mustDo": 3,
+      "highYield": 5,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Dominant commodity group under organic farming",
+        "Leading state in organic farming area",
+        "First fully organic certified Indian state",
+        "BPKP natural farming components and guidelines"
+      ]
+    },
+    {
+      "subtopic": "Crop Insurance, MSP & Schemes",
+      "pyqHits": 3,
+      "pyqYears": [
+        2022,
+        2024,
+        2025
+      ],
+      "ardshalaTotal": 6,
+      "mustDo": 5,
+      "highYield": 1,
+      "status": "UNDER-COVERED",
+      "sampleConcepts": [
+        "PMFBY crop loss compensation threshold",
+        "Farmer premium rate for Kharif under PMFBY",
+        "Seasonal breakdown of MSP crops"
+      ]
+    },
+    {
+      "subtopic": "Moisture Conservation & Mulching",
+      "pyqHits": 3,
+      "pyqYears": [
+        2021,
+        2024
+      ],
+      "ardshalaTotal": 13,
+      "mustDo": 6,
+      "highYield": 7,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Multi-faceted agronomic benefits of mulching",
+        "Major crop groups generating maximum agricultural crop residue",
+        "Mulching definition for soil moisture conservation"
+      ]
+    },
+    {
+      "subtopic": "Agro-Climatic Zones",
+      "pyqHits": 2,
+      "pyqYears": [
+        2021,
+        2025
+      ],
+      "ardshalaTotal": 2,
+      "mustDo": 0,
+      "highYield": 2,
+      "status": "CRITICAL GAP",
+      "sampleConcepts": [
+        "Vindhyan region agro-climatic zone classification",
+        "Agro-climatic zone classification of Haryana"
+      ]
+    },
+    {
+      "subtopic": "Cropping Seasons & Classification",
+      "pyqHits": 2,
+      "pyqYears": [
+        2024
+      ],
+      "ardshalaTotal": 30,
+      "mustDo": 16,
+      "highYield": 11,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Rabi marketing season months in India",
+        "Crop classification by growing season"
+      ]
+    },
+    {
+      "subtopic": "Agricultural Meteorology & Seasons",
+      "pyqHits": 2,
+      "pyqYears": [
+        2023,
+        2024
+      ],
+      "ardshalaTotal": 4,
+      "mustDo": 1,
+      "highYield": 2,
+      "status": "UNDER-COVERED",
+      "sampleConcepts": [
+        "Definition of dew point temperature",
+        "Southwest monsoon period duration in India"
+      ]
+    },
+    {
+      "subtopic": "Tillage & Seedbed Preparation",
+      "pyqHits": 2,
+      "pyqYears": [
+        2023
+      ],
+      "ardshalaTotal": 45,
+      "mustDo": 15,
+      "highYield": 26,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Deep primary tillage implements and purpose",
+        "Core objectives of tillage operation"
+      ]
+    },
+    {
+      "subtopic": "Agronomy Fundamentals & Institutes",
+      "pyqHits": 2,
+      "pyqYears": [
+        2021,
+        2023
+      ],
+      "ardshalaTotal": 32,
+      "mustDo": 7,
+      "highYield": 15,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "IIMR designation as Global Centre of Excellence",
+        "Agronomy science core definition"
+      ]
+    },
+    {
+      "subtopic": "Rice Agronomy",
+      "pyqHits": 1,
+      "pyqYears": [
+        2025
+      ],
+      "ardshalaTotal": 22,
+      "mustDo": 9,
+      "highYield": 12,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Rice water requirement and cultural practices"
+      ]
+    },
+    {
+      "subtopic": "Cereals & Millets",
+      "pyqHits": 1,
+      "pyqYears": [
+        2024
+      ],
+      "ardshalaTotal": 41,
+      "mustDo": 8,
+      "highYield": 27,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Botanical name of barley"
+      ]
+    },
+    {
+      "subtopic": "Pulses & Oilseeds",
+      "pyqHits": 1,
+      "pyqYears": [
+        2023
+      ],
+      "ardshalaTotal": 31,
+      "mustDo": 7,
+      "highYield": 20,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Protein and oil content in groundnut"
+      ]
+    },
+    {
+      "subtopic": "Dryland & Rainfed Agriculture",
+      "pyqHits": 1,
+      "pyqYears": [
+        2023
+      ],
+      "ardshalaTotal": 12,
+      "mustDo": 7,
+      "highYield": 3,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Rainfall threshold for dryland agriculture"
+      ]
+    },
+    {
+      "subtopic": "Seed & Grain Storage",
+      "pyqHits": 1,
+      "pyqYears": [
+        2023
+      ],
+      "ardshalaTotal": 3,
+      "mustDo": 1,
+      "highYield": 0,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Optimum moisture content for food grain storage"
+      ]
+    }
+  ]
+}
