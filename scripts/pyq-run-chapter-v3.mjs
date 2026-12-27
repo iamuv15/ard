@@ -53,6 +53,18 @@ function canonicalizeSubtopic(sub, chapterId) {
     if (/fundamental|definition|history|institute|research|centre of excellence|iimr|icar/.test(l)) return 'Agronomy Fundamentals & Institutes'
     return s
   }
+  if (chapterId === 11) {
+    if (/pmfme|pm[\s-]*kisan|pm[\s-]*kmy|pmfby|mgnrega|pkvy|sampada|nbhm|sweet\s*revolution|fasal|scheme|subsidy|insurance|employment/.test(l)) return 'Flagship Schemes & Missions'
+    if (/nabard|credit|psl|priority\s*sector|financial|subsidiar/.test(l)) return 'NABARD, Agri Credit & PSL'
+    if (/msp|cacp|price\s*policy|marketing|hedging|value\s*chain|export|apeda/.test(l)) return 'Agri Marketing, MSP & Exports'
+    if (/census|land\s*holding|demographic|macro|statistic|workforce/.test(l)) return 'Census, Landholding & Macro Data'
+    if (/farming\s*system|cooperative|sustainable|intensification|organic|natural\s*farming/.test(l)) return 'Farming Systems & Sustainability'
+    if (/farm\s*management|economics|break[\s-]*even/.test(l)) return 'Farm Management & Economics'
+    if (/post[\s-]*harvest|processing|cold\s*chain/.test(l)) return 'Post-Harvest & Agro-Processing'
+    if (/plant\s*physiol|morpholog|cell|genetic|biotech|gm\s*crop|propagat/.test(l)) return 'Plant Biology & Biotech Basics'
+    if (/instrument|meteorolog|hygrometer|remote\s*sensing/.test(l)) return 'Agromet Instruments & Tech'
+    return s
+  }
   return s
 }
 
@@ -110,6 +122,33 @@ const EVERGREEN_RULES_BY_CHAPTER = {
       preferMustDo: false,
     },
   ],
+  11: [
+    {
+      name: 'NABARD / PSL / Flagship Agri Schemes',
+      re: /\b(nabard|priority\s*sector|\bpsl\b|pmfme|pm[\s-]*kisan|pm[\s-]*kmy|maandhan|pmfby|mgnrega|pkvy|sampada|nbhm|sweet\s*revolution|fasal|apeda|kcc|kisan\s*credit|fpo|e[\s-]*nam)\b/i,
+      preferMustDo: true,
+    },
+    {
+      name: 'MSP, CACP & Agri Marketing Basics',
+      re: /\b(msp|minimum\s*support\s*price|cacp|hedging|forward\s*contract|futures|backward\s*linkage|forward\s*linkage|break[\s-]*even|opportunity\s*cost|diminishing\s*return|marginal\s*cost)\b/i,
+      preferMustDo: true,
+    },
+    {
+      name: 'Landholding Classification & Census Basics',
+      re: /\b(marginal\s*farmer|small\s*farmer|semi[\s-]*medium|large\s*farmer|operational\s*holding|agriculture\s*census|census\s*2011|rural\s*area|workforce)\b/i,
+      preferMustDo: true,
+    },
+    {
+      name: 'Farming Systems & Revolutions',
+      re: /\b(cooperative\s*farming|collective\s*farming|peasant\s*farming|state\s*farming|capitalist\s*farming|sustainable\s*agriculture|organic\s*farming|precision\s*farming|green\s*revolution|white\s*revolution|blue\s*revolution|yellow\s*revolution|silver\s*revolution|evergreen\s*revolution)\b/i,
+      preferMustDo: true,
+    },
+    {
+      name: 'GM Crops, Instruments & Core Science',
+      re: /\b(bt\s*cotton|gm\s*crop|dmh[\s-]*11|hygrometer|anemometer|barometer|rain\s*gauge|tensiometer|psychrometer|photoperiodism|vernalization|rhizome|mitosis|meiosis|nucleus)\b/i,
+      preferMustDo: false,
+    },
+  ],
 }
 
 const CHAPTER_SPECIFIC_PROMPT_NOTES = {
@@ -126,6 +165,15 @@ SPECIFIC CALIBRATION FOR AGRONOMY:
   * Safe grain storage moisture content, SW monsoon period, dew point.
 - Related proximity matches (scientific names of major crops, minor crop traits, weed control concepts, spacing/seed rates, agromet definitions) -> "High Yield".
 - Obscure minor regional cultivars, hyper-granular herbicide chemistry/doses, textbook derivations, or niche secondary angles -> "Optional".`,
+  11: `
+SPECIFIC CALIBRATION FOR BASICS OF AGRICULTURE:
+- High-priority staples eligible for "Must Do":
+  * NABARD, subsidiaries, PSL targets, flagship schemes (PMFME, PM-KMY, PMFBY, MGNREGA, PKVY, PMKSY/Sampada, NBHM/Sweet Revolution, FASAL, APEDA).
+  * MSP / CACP, landholding classification (marginal <1 ha, small 1–2 ha, etc.), Census 2011 rural criteria, agriculture workforce share.
+  * Farming systems (cooperative, collective, capitalist, state, sustainable, organic), farm economics (break-even, hedging, value chain linkages).
+  * Major revolutions (Green, White, Blue, Yellow, Silver, Golden, Sweet), approved GM crops (Bt cotton), core agromet instruments (hygrometer, etc.).
+- Related proximity matches (other agricultural instruments, basic plant physiology/morphology, marketing/economics terms, branches of agriculture, major ICAR/global institutes & days) -> "High Yield".
+- Obscure historical trivia, hyper-detailed textbook taxonomy, niche botany/cell-organelle minutiae -> "Optional".`,
 }
 
 function matchEvergreen(text, chapterId) {

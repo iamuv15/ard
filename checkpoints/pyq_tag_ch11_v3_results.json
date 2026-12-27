@@ -1,0 +1,171 @@
+{
+  "generatedAt": "2026-12-27T12:22:27.862Z",
+  "chapterId": 11,
+  "chapterName": "Basics of Agriculture",
+  "model": "gemini-3.5-flash-lite",
+  "totalQuestions": 249,
+  "taggedCount": 249,
+  "counts": {
+    "MUST_DO": 51,
+    "HIGH_YIELD": 151,
+    "OPTIONAL": 47
+  },
+  "evergreenCount": 22,
+  "evergreenPromoted": 1,
+  "dedupedToHY": 0,
+  "dedupedToOP": 0,
+  "gaps": [
+    {
+      "subtopic": "Flagship Schemes & Missions",
+      "pyqHits": 8,
+      "pyqYears": [
+        2021,
+        2022,
+        2023,
+        2025
+      ],
+      "ardshalaTotal": 10,
+      "mustDo": 6,
+      "highYield": 3,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "NBHM implementing agency and Sweet Revolution",
+        "PMFME subsidy cap and credit-linked capital subsidy",
+        "State-wise enterprise approvals under PMFME",
+        "First state to implement PM-KMY"
+      ]
+    },
+    {
+      "subtopic": "Agri Marketing, MSP & Exports",
+      "pyqHits": 5,
+      "pyqYears": [
+        2022,
+        2023,
+        2025
+      ],
+      "ardshalaTotal": 5,
+      "mustDo": 1,
+      "highYield": 4,
+      "status": "UNDER-COVERED",
+      "sampleConcepts": [
+        "Backward vs forward agricultural linkages",
+        "Definition of hedging in commodity markets",
+        "Fortified rice export shipment state origin",
+        "CACP recommending authority for MSP"
+      ]
+    },
+    {
+      "subtopic": "Farming Systems & Sustainability",
+      "pyqHits": 4,
+      "pyqYears": [
+        2022,
+        2025
+      ],
+      "ardshalaTotal": 34,
+      "mustDo": 12,
+      "highYield": 20,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Disadvantage of cooperative farming systems",
+        "Agricultural intensification definition",
+        "Organic farming system definition",
+        "Sustainable agriculture core definition"
+      ]
+    },
+    {
+      "subtopic": "Census, Landholding & Macro Data",
+      "pyqHits": 4,
+      "pyqYears": [
+        2021,
+        2024
+      ],
+      "ardshalaTotal": 6,
+      "mustDo": 4,
+      "highYield": 2,
+      "status": "UNDER-COVERED",
+      "sampleConcepts": [
+        "Census 2011 definition criteria for rural area",
+        "Agricultural workforce percentage in India",
+        "Small farmer landholding threshold",
+        "Operational landholding size definition for small farmers"
+      ]
+    },
+    {
+      "subtopic": "Plant Biology & Biotech Basics",
+      "pyqHits": 4,
+      "pyqYears": [
+        2022
+      ],
+      "ardshalaTotal": 11,
+      "mustDo": 1,
+      "highYield": 8,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Photoperiodism plant response concept",
+        "Rhizome vegetative stem structure",
+        "Nucleus function in cell division",
+        "Approved commercial GM crop in India"
+      ]
+    },
+    {
+      "subtopic": "NABARD, Agri Credit & PSL",
+      "pyqHits": 2,
+      "pyqYears": [
+        2022,
+        2023
+      ],
+      "ardshalaTotal": 0,
+      "mustDo": 0,
+      "highYield": 0,
+      "status": "CRITICAL GAP",
+      "sampleConcepts": [
+        "Priority sector lending sub-target for small and marginal farmers",
+        "NABARD subsidiaries and specialized mandates"
+      ]
+    },
+    {
+      "subtopic": "Agromet Instruments & Tech",
+      "pyqHits": 2,
+      "pyqYears": [
+        2021,
+        2022
+      ],
+      "ardshalaTotal": 30,
+      "mustDo": 5,
+      "highYield": 18,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Implementing organizations of FASAL project",
+        "Hygrometer usage for atmospheric humidity measurement"
+      ]
+    },
+    {
+      "subtopic": "Farm Management & Economics",
+      "pyqHits": 1,
+      "pyqYears": [
+        2025
+      ],
+      "ardshalaTotal": 1,
+      "mustDo": 0,
+      "highYield": 1,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Break-even point definition in farm management"
+      ]
+    },
+    {
+      "subtopic": "Post-Harvest & Agro-Processing",
+      "pyqHits": 1,
+      "pyqYears": [
+        2025
+      ],
+      "ardshalaTotal": 0,
+      "mustDo": 0,
+      "highYield": 0,
+      "status": "MISSING",
+      "sampleConcepts": [
+        "Focus scheme for agro-processing infrastructure"
+      ]
+    }
+  ]
+}
