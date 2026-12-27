@@ -79,8 +79,30 @@ model Question {
   concepts       ChapterConcept[]
   attemptLogs    QuestionAttemptLog[]
   dailyQuestions DailyRetentionQuestion[]
+  priority       QuestionPriority?
 
   @@index([isHidden])
+}
+
+model QuestionPriority {
+  id              Int      @id @default(autoincrement())
+  questionId      Int      @unique
+  question        Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  chapterId       Int
+  tier            String   // "MUST_DO" | "HIGH_YIELD" | "OPTIONAL"
+  subtopic        String
+  coreFactKey     String
+  matchType       String   // "EXACT_REPEATED" | "EVERGREEN_CORE" | "HOT_SUBTOPIC_AND_PATTERN" | "PATTERN_PROXIMITY" | "SUBTOPIC_MATCH" | "SECONDARY_VARIATION" | "RARE_ONCE" | "RECENT_SCHEME"
+  matchedPyqYears Int[]    @default([])
+  reason          String
+  isEvergreen     Boolean  @default(false)
+  isAdminOverride Boolean  @default(false)
+  confidence      String   @default("HIGH")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([chapterId, tier])
+  @@index([chapterId, subtopic])
 }
 
 model ChapterMindMap {

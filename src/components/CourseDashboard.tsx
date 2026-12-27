@@ -899,6 +899,14 @@ export default function CourseDashboard({
               </kbd>
             </button>
             <Link
+              href="/last-minute"
+              className="flex items-center gap-1.5 text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200/80 px-3 py-1.5 rounded-lg hover:bg-amber-100 transition-colors shadow-2xs"
+              title="PYQ-backed Last Minute Practice (Must Do, High Yield, Optional)"
+            >
+              <Flame className="w-3.5 h-3.5 text-amber-600" />
+              <span>Last Minute</span>
+            </Link>
+            <Link
               href="/daily-quiz"
               className="flex items-center gap-1.5 text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-3 py-1.5 rounded-lg hover:bg-indigo-100 transition-colors shadow-2xs"
               title={isWeekendIst ? "This weekend's 100Q mega retention quiz" : "Today's personalized 20Q retention quiz"}

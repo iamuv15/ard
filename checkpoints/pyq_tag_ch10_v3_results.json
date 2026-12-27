@@ -1,0 +1,374 @@
+{
+  "generatedAt": "2026-12-27T11:43:40.987Z",
+  "chapterId": 10,
+  "chapterName": "Animal Husbandry",
+  "totalQuestions": 727,
+  "counts": {
+    "MUST_DO": 195,
+    "HIGH_YIELD": 248,
+    "OPTIONAL": 284
+  },
+  "evergreenCount": 279,
+  "shiftedFromSkip": 107,
+  "evergreenPromoted": 83,
+  "dedupedToHighYield": 1,
+  "dedupedToOptional": 0,
+  "bySubtopic": {
+    "Livestock Management & Terminology": {
+      "total": 51,
+      "MUST_DO": 13,
+      "HIGH_YIELD": 23,
+      "OPTIONAL": 15
+    },
+    "Pig Husbandry & Physiology": {
+      "total": 49,
+      "MUST_DO": 14,
+      "HIGH_YIELD": 14,
+      "OPTIONAL": 21
+    },
+    "Sheep & Goat Husbandry": {
+      "total": 102,
+      "MUST_DO": 35,
+      "HIGH_YIELD": 35,
+      "OPTIONAL": 32
+    },
+    "Cattle & Buffalo Breeds": {
+      "total": 109,
+      "MUST_DO": 36,
+      "HIGH_YIELD": 46,
+      "OPTIONAL": 27
+    },
+    "Dairy Science & Lactation": {
+      "total": 90,
+      "MUST_DO": 19,
+      "HIGH_YIELD": 23,
+      "OPTIONAL": 48
+    },
+    "Animal Reproduction & Gestation": {
+      "total": 29,
+      "MUST_DO": 16,
+      "HIGH_YIELD": 5,
+      "OPTIONAL": 8
+    },
+    "Poultry Management & Breeds": {
+      "total": 166,
+      "MUST_DO": 26,
+      "HIGH_YIELD": 67,
+      "OPTIONAL": 73
+    },
+    "Poultry Management & Terminology": {
+      "total": 13,
+      "MUST_DO": 7,
+      "HIGH_YIELD": 2,
+      "OPTIONAL": 4
+    },
+    "Livestock Census, Stats & Economy": {
+      "total": 8,
+      "MUST_DO": 6,
+      "HIGH_YIELD": 0,
+      "OPTIONAL": 2
+    },
+    "Animal Diseases & Healthcare": {
+      "total": 64,
+      "MUST_DO": 17,
+      "HIGH_YIELD": 22,
+      "OPTIONAL": 25
+    },
+    "Livestock Taxonomy & Classification": {
+      "total": 4,
+      "MUST_DO": 1,
+      "HIGH_YIELD": 2,
+      "OPTIONAL": 1
+    },
+    "Animal Breeding & Biotechnology": {
+      "total": 25,
+      "MUST_DO": 2,
+      "HIGH_YIELD": 4,
+      "OPTIONAL": 19
+    },
+    "Feeds, Fodder & Animal Nutrition": {
+      "total": 12,
+      "MUST_DO": 0,
+      "HIGH_YIELD": 4,
+      "OPTIONAL": 8
+    },
+    "Anatomy, Digestive Physiology & Dentition": {
+      "total": 1,
+      "MUST_DO": 0,
+      "HIGH_YIELD": 0,
+      "OPTIONAL": 1
+    },
+    "Livestock Schemes & Policies": {
+      "total": 4,
+      "MUST_DO": 3,
+      "HIGH_YIELD": 1,
+      "OPTIONAL": 0
+    }
+  },
+  "spotChecks": [
+    {
+      "id": 1052,
+      "tier": "Must Do",
+      "evergreen": true,
+      "snippet": "What is the average length of the oestrus cycle in buffaloes?"
+    },
+    {
+      "id": 1053,
+      "tier": "Must Do",
+      "evergreen": true,
+      "snippet": "How long does the oestrus (heat) period last in buffaloes?"
+    },
+    {
+      "id": 1069,
+      "tier": "Must Do",
+      "evergreen": true,
+      "snippet": "What is the typical duration of oestrus (heat period) in cattle?"
+    },
+    {
+      "id": 1107,
+      "tier": "Must Do",
+      "evergreen": true,
+      "snippet": "What is the average estrous cycle length in ewes?"
+    },
+    {
+      "id": 1138,
+      "tier": "Must Do",
+      "evergreen": true,
+      "snippet": "What is the estrus cycle length in sows?"
+    },
+    {
+      "id": 4343,
+      "tier": "Must Do",
+      "evergreen": true,
+      "snippet": "What is the amount of green fodder to be fed per day to dairy cow during lactation days as per NABARD Bankable Project?"
+    }
+  ],
+  "gaps": [
+    {
+      "subtopic": "Poultry Management & Breeds",
+      "pyqHits": 8,
+      "pyqYears": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "ardshalaTotal": 166,
+      "mustDo": 26,
+      "highYield": 54,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Age of peak egg production in layers",
+        "Economic laying period of poultry layers",
+        "Poultry battery cage laying cycle",
+        "Poultry brooding phase duration"
+      ]
+    },
+    {
+      "subtopic": "Cattle & Buffalo Breeds",
+      "pyqHits": 5,
+      "pyqYears": [
+        2023,
+        2024,
+        2025
+      ],
+      "ardshalaTotal": 109,
+      "mustDo": 29,
+      "highYield": 41,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Murrah buffalo highest milk yield trait",
+        "Bhagnari species classification as cattle breed",
+        "Draught cattle breed identification",
+        "Dangi cattle origin and utility classification"
+      ]
+    },
+    {
+      "subtopic": "Livestock Management & Terminology",
+      "pyqHits": 5,
+      "pyqYears": [
+        2021,
+        2022,
+        2023,
+        2024
+      ],
+      "ardshalaTotal": 51,
+      "mustDo": 9,
+      "highYield": 22,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Definition of weaning in young animals",
+        "Swine parturition process terminology",
+        "Definition of wallowing in buffalo thermoregulation",
+        "Definition of weaning in livestock"
+      ]
+    },
+    {
+      "subtopic": "Livestock Census, Stats & Economy",
+      "pyqHits": 5,
+      "pyqYears": [
+        2021,
+        2024,
+        2025
+      ],
+      "ardshalaTotal": 8,
+      "mustDo": 6,
+      "highYield": 0,
+      "status": "UNDER-COVERED",
+      "sampleConcepts": [
+        "Poultry share in total meat production",
+        "Per capita egg availability in India",
+        "India share in global milk production",
+        "Top milk producing state in India"
+      ]
+    },
+    {
+      "subtopic": "Pig Husbandry & Physiology",
+      "pyqHits": 3,
+      "pyqYears": [
+        2022,
+        2023
+      ],
+      "ardshalaTotal": 49,
+      "mustDo": 7,
+      "highYield": 14,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Timing of swine parturition",
+        "Swine gestation duration",
+        "Castrated female pig terminology"
+      ]
+    },
+    {
+      "subtopic": "Sheep & Goat Husbandry",
+      "pyqHits": 2,
+      "pyqYears": [
+        2022,
+        2025
+      ],
+      "ardshalaTotal": 102,
+      "mustDo": 26,
+      "highYield": 32,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Gestation period of goat",
+        "Lamb castration age threshold"
+      ]
+    },
+    {
+      "subtopic": "Dairy Science & Lactation",
+      "pyqHits": 2,
+      "pyqYears": [
+        2022,
+        2024
+      ],
+      "ardshalaTotal": 90,
+      "mustDo": 10,
+      "highYield": 26,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Definition of galactopoiesis in dairy cattle",
+        "Milk let down hormone mechanism"
+      ]
+    },
+    {
+      "subtopic": "Livestock Schemes & Policies",
+      "pyqHits": 1,
+      "pyqYears": [
+        2025
+      ],
+      "ardshalaTotal": 4,
+      "mustDo": 2,
+      "highYield": 1,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Sub-missions of National Livestock Mission"
+      ]
+    },
+    {
+      "subtopic": "Pastoralism & Grazing Systems",
+      "pyqHits": 1,
+      "pyqYears": [
+        2025
+      ],
+      "ardshalaTotal": 0,
+      "mustDo": 0,
+      "highYield": 0,
+      "status": "MISSING",
+      "sampleConcepts": [
+        "Definition of transhumance pastoral practice"
+      ]
+    },
+    {
+      "subtopic": "Livestock Taxonomy & Classification",
+      "pyqHits": 1,
+      "pyqYears": [
+        2025
+      ],
+      "ardshalaTotal": 4,
+      "mustDo": 1,
+      "highYield": 2,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Taxonomic classification of bovines versus caprines"
+      ]
+    },
+    {
+      "subtopic": "Animal Diseases & Healthcare",
+      "pyqHits": 1,
+      "pyqYears": [
+        2024
+      ],
+      "ardshalaTotal": 64,
+      "mustDo": 13,
+      "highYield": 20,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Cowpox etiology as viral disease"
+      ]
+    },
+    {
+      "subtopic": "Poultry Management & Terminology",
+      "pyqHits": 1,
+      "pyqYears": [
+        2023
+      ],
+      "ardshalaTotal": 13,
+      "mustDo": 5,
+      "highYield": 3,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Definition and weight specification of broiler"
+      ]
+    },
+    {
+      "subtopic": "Animal Breeding & Biotechnology",
+      "pyqHits": 1,
+      "pyqYears": [
+        2024
+      ],
+      "ardshalaTotal": 25,
+      "mustDo": 2,
+      "highYield": 4,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Cryopreservation medium in biological storage"
+      ]
+    },
+    {
+      "subtopic": "Animal Reproduction & Gestation",
+      "pyqHits": 1,
+      "pyqYears": [
+        2022
+      ],
+      "ardshalaTotal": 29,
+      "mustDo": 4,
+      "highYield": 6,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Sheep gestation period duration"
+      ]
+    }
+  ]
+}
