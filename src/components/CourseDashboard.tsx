@@ -870,14 +870,14 @@ export default function CourseDashboard({
       {/* ─── Column 2: Main Area (Chapter Header & Direct-Action Topic Cards) ─── */}
       <main className="flex-1 flex flex-col h-screen overflow-hidden bg-[#F8FAFC]">
         {/* Top Global Header Bar */}
-        <header className="h-16 border-b border-gray-200 bg-white flex items-center justify-between px-6 lg:px-8 shrink-0">
-          <div className="flex items-center gap-3">
-            <button className="lg:hidden text-gray-500" onClick={() => setSidebarOpen(true)}>
+        <header className="h-16 border-b border-gray-200 bg-white flex items-center justify-between gap-3 px-4 lg:px-6 shrink-0 overflow-x-auto">
+          <div className="flex items-center gap-2.5 min-w-0 shrink-0">
+            <button className="lg:hidden text-gray-500 shrink-0" onClick={() => setSidebarOpen(true)}>
               <Menu className="w-5 h-5" />
             </button>
-            <div className="flex items-center gap-2 text-sm">
-              <span className="text-gray-400 font-medium">ARD Syllabus</span>
-              <span className="text-gray-300">/</span>
+            <div className="flex items-center gap-1.5 text-sm whitespace-nowrap">
+              <span className="text-gray-400 font-medium hidden sm:inline">ARD Syllabus</span>
+              <span className="text-gray-300 hidden sm:inline">/</span>
               <span className="font-bold text-gray-900 flex items-center gap-1.5">
                 <span>{getChapterIcon(activeChapter.name)}</span>
                 <span>{activeChapter.name}</span>
@@ -885,59 +885,50 @@ export default function CourseDashboard({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 whitespace-nowrap">
             <button
               type="button"
               onClick={() => triggerGlobalSearch('')}
-              className="flex items-center gap-1.5 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200/80 border border-slate-200 px-3 py-1.5 rounded-lg transition-colors shadow-2xs"
+              className="flex items-center gap-1.5 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200/80 border border-slate-200 px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap shrink-0"
               title="Search Keywords & Abbreviations (Ctrl+K)"
             >
               <Search className="w-3.5 h-3.5 text-slate-500" />
-              <span className="hidden md:inline">Search</span>
-              <kbd className="hidden lg:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-white border border-slate-200 rounded text-slate-500">
-                Ctrl K
-              </kbd>
+              <span className="hidden xl:inline">Search</span>
             </button>
             <Link
               href="/last-minute"
-              className="flex items-center gap-1.5 text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200/80 px-3 py-1.5 rounded-lg hover:bg-amber-100 transition-colors shadow-2xs"
+              className="flex items-center gap-1.5 text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-1.5 rounded-lg hover:bg-rose-100 transition-colors whitespace-nowrap shrink-0"
               title="PYQ-backed Last Minute Practice (Must Do, High Yield, Optional)"
             >
-              <Flame className="w-3.5 h-3.5 text-amber-600" />
+              <Flame className="w-3.5 h-3.5 text-rose-600" />
               <span>Last Minute</span>
             </Link>
             <Link
               href="/daily-quiz"
-              className="flex items-center gap-1.5 text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-3 py-1.5 rounded-lg hover:bg-indigo-100 transition-colors shadow-2xs"
+              className="flex items-center gap-1.5 text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-2.5 py-1.5 rounded-lg hover:bg-indigo-100 transition-colors whitespace-nowrap shrink-0"
               title={isWeekendIst ? "This weekend's 100Q mega retention quiz" : "Today's personalized 20Q retention quiz"}
             >
               <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
-              <span>{isWeekendIst ? 'Weekend 100Q' : 'Daily 20Q'}</span>
+              <span>{isWeekendIst ? 'Weekend' : 'Daily'}</span>
             </Link>
             <Link
               href="/bookmarks"
-              className="flex items-center gap-1.5 text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200/80 px-3 py-1.5 rounded-lg hover:bg-amber-100 transition-colors shadow-2xs"
+              className="flex items-center gap-1.5 text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200/80 px-2.5 py-1.5 rounded-lg hover:bg-amber-100 transition-colors whitespace-nowrap shrink-0"
               title="Practice marked questions"
             >
               <Bookmark className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-              <span>Revision ({bookmarkCount})</span>
+              <span>{bookmarkCount}</span>
             </Link>
             {mistakeCount > 0 && (
               <Link
                 href="/redemption"
-                className="flex items-center gap-1.5 text-xs font-bold text-red-600 bg-red-50 border border-red-200/80 px-3 py-1.5 rounded-lg hover:bg-red-100 transition-colors shadow-2xs"
+                className="flex items-center gap-1.5 text-xs font-bold text-red-600 bg-red-50 border border-red-200/80 px-2.5 py-1.5 rounded-lg hover:bg-red-100 transition-colors whitespace-nowrap shrink-0"
                 title="Practice mistakes in The Forge"
               >
                 <Award className="w-3.5 h-3.5 text-red-500" />
-                <span>The Forge ({mistakeCount})</span>
+                <span>{mistakeCount}</span>
               </Link>
             )}
-            <a
-              href="https://liveshala.com"
-              className="hidden sm:inline-flex items-center gap-1 text-xs font-semibold text-gray-500 hover:text-gray-800 px-2.5 py-1.5 rounded-lg hover:bg-gray-100 transition-colors"
-            >
-              ← Back to Liveshala
-            </a>
           </div>
         </header>
 

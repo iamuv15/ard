@@ -7,24 +7,30 @@ import {
   ArrowLeft,
   BookOpen,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
   Flame,
   Layers,
   Loader2,
+  Menu,
+  Play,
   RotateCcw,
   ShieldCheck,
   Sparkles,
   Target,
-  Timer,
+  X,
   XCircle,
+  Zap,
 } from 'lucide-react'
 import { FormattedQuestion } from '@/components/FormattedQuestion'
 import { FormattedExplanation } from '@/components/FormattedExplanation'
 import { sanitizeQuestionText } from '@/lib/sanitizeQuestion'
 
 type TierKey = 'MUST_DO' | 'HIGH_YIELD' | 'CORE' | 'OPTIONAL'
+type CountChoice = 15 | 25 | 50 | 'ALL'
+type OrderChoice = 'SHUFFLED' | 'TOPIC'
 
 type SubtopicStat = {
   subtopic: string
@@ -56,6 +62,12 @@ type ChapterSummary = {
   gaps: GapRow[]
 }
 
+type BasicChapter = {
+  id: number
+  name: string
+  order: number
+}
+
 type PriorityQuestion = {
   id: number
   questionText: string
@@ -80,25 +92,41 @@ type PriorityQuestion = {
   }
 }
 
-const SET_SIZE = 25
+const EXAM_TARGET_MS = new Date('2027-02-01T09:00:00+05:30').getTime()
+
+function getChapterIcon(name: string) {
+  const lower = name.toLowerCase()
+  if (lower.includes('soil')) return '🌱'
+  if (lower.includes('animal') || lower.includes('husbandry') || lower.includes('poultry')) return '🐄'
+  if (lower.includes('horticulture') || lower.includes('fruit')) return '🍎'
+  if (lower.includes('agronomy') || lower.includes('crop')) return '🌾'
+  if (lower.includes('irrigation') || lower.includes('water')) return '💧'
+  if (lower.includes('engineering') || lower.includes('machinery') || lower.includes('mechan')) return '🚜'
+  if (lower.includes('nutrition') || lower.includes('fertilizer')) return '🧪'
+  if (lower.includes('seed')) return '🥜'
+  if (lower.includes('extension')) return '📢'
+  if (lower.includes('forestry')) return '🌲'
+  if (lower.includes('fish')) return '🐟'
+  if (lower.includes('ecology')) return '🌿'
+  if (lower.includes('basic')) return '📚'
+  return '📝'
+}
 
 function getTierBadge(tier: 'MUST_DO' | 'HIGH_YIELD' | 'OPTIONAL') {
   if (tier === 'MUST_DO') {
-    return {
-      label: 'Must Do',
-      cls: 'bg-rose-50 text-rose-700 border-rose-200',
-    }
+    return { label: 'Must Do', cls: 'bg-rose-50 text-rose-700 border-rose-200' }
   }
   if (tier === 'HIGH_YIELD') {
-    return {
-      label: 'High Yield',
-      cls: 'bg-amber-50 text-amber-800 border-amber-200',
-    }
+    return { label: 'High Yield', cls: 'bg-amber-50 text-amber-800 border-amber-200' }
   }
-  return {
-    label: 'Optional',
-    cls: 'bg-slate-100 text-slate-700 border-slate-200',
-  }
+  return { label: 'Optional', cls: 'bg-slate-100 text-slate-700 border-slate-200' }
+}
+
+function getTierLabel(tier: TierKey) {
+  if (tier === 'MUST_DO') return 'Must Do'
+  if (tier === 'HIGH_YIELD') return 'High Yield'
+  if (tier === 'CORE') return 'Must Do + High Yield'
+  return 'Optional'
 }
 
 function formatClock(sec: number) {
@@ -108,19 +136,48 @@ function formatClock(sec: number) {
   return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`
 }
 
+function shuffleArray<T>(items: T[]): T[] {
+  const copy = [...items]
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[copy[i], copy[j]] = [copy[j], copy[i]]
+  }
+  return copy
+}
+
+function useExamCountdown() {
+  const [now, setNow] = useState<number>(() => Date.now())
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 60_000)
+    return () => clearInterval(id)
+  }, [])
+  const diff = Math.max(0, EXAM_TARGET_MS - now)
+  const days = Math.floor(diff / (1000 * 60 * 60 * 24))
+  const hours = Math.floor((diff / (1000 * 60 * 60)) % 24)
+  const mins = Math.floor((diff / (1000 * 60)) % 60)
+  return { days, hours, mins, expired: diff === 0 }
+}
+
 export default function LastMinuteClient() {
+  const countdown = useExamCountdown()
+  const [isAdmin, setIsAdmin] = useState(false)
   const [chapters, setChapters] = useState<ChapterSummary[]>([])
+  const [allChapters, setAllChapters] = useState<BasicChapter[]>([])
   const [loadingChapters, setLoadingChapters] = useState(true)
   const [selectedChapterId, setSelectedChapterId] = useState<number | null>(null)
-  const [selectedTier, setSelectedTier] = useState<TierKey>('MUST_DO')
-  const [selectedSubtopic, setSelectedSubtopic] = useState<string>('ALL')
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+
+  // Quick Launch Builder state (matching screenshot #2)
+  const [builderTier, setBuilderTier] = useState<TierKey>('MUST_DO')
+  const [countChoice, setCountChoice] = useState<CountChoice>(25)
+  const [orderChoice, setOrderChoice] = useState<OrderChoice>('SHUFFLED')
+  const [launching, setLaunching] = useState(false)
+
+  // Subtopic accordion state (matching screenshot #3)
+  const [expandedSubtopics, setExpandedSubtopics] = useState<Record<string, boolean>>({})
   const [showGaps, setShowGaps] = useState(false)
 
-  // Loaded question pool for active chapter/tier/subtopic
-  const [pool, setPool] = useState<PriorityQuestion[]>([])
-  const [loadingPool, setLoadingPool] = useState(false)
-
-  // Active session state (null = browsing sets)
+  // Active quiz/practice session
   const [session, setSession] = useState<{
     mode: 'PRACTICE' | 'TIMED'
     label: string
@@ -138,8 +195,11 @@ export default function LastMinuteClient() {
       .then(r => r.json())
       .then(data => {
         if (!active) return
+        setIsAdmin(Boolean(data?.isAdmin))
         const list: ChapterSummary[] = Array.isArray(data?.chapters) ? data.chapters : []
+        const all: BasicChapter[] = Array.isArray(data?.allChapters) ? data.allChapters : []
         setChapters(list)
+        setAllChapters(all)
         if (list.length > 0) setSelectedChapterId(list[0].id)
       })
       .catch(err => console.error(err))
@@ -151,33 +211,27 @@ export default function LastMinuteClient() {
     }
   }, [])
 
+  const chapterMap = useMemo(
+    () => new Map(chapters.map(c => [c.id, c])),
+    [chapters]
+  )
   const activeChapter = useMemo(
     () => chapters.find(c => c.id === selectedChapterId) || null,
     [chapters, selectedChapterId]
   )
 
-  useEffect(() => {
-    if (!selectedChapterId) return
-    let active = true
-    setLoadingPool(true)
-    const params = new URLSearchParams({
-      tier: selectedTier,
-      subtopic: selectedSubtopic,
-    })
-    fetch(`/api/last-minute/${selectedChapterId}?${params.toString()}`)
-      .then(r => r.json())
-      .then(data => {
-        if (!active) return
-        setPool(Array.isArray(data?.questions) ? data.questions : [])
-      })
-      .catch(err => console.error(err))
-      .finally(() => {
-        if (active) setLoadingPool(false)
-      })
-    return () => {
-      active = false
+  const totalPrioritizedQuestions = useMemo(
+    () => chapters.reduce((acc, c) => acc + c.total, 0),
+    [chapters]
+  )
+
+  const builderAvailableCount = useMemo(() => {
+    if (!activeChapter) return 0
+    if (builderTier === 'CORE') {
+      return activeChapter.counts.MUST_DO + activeChapter.counts.HIGH_YIELD
     }
-  }, [selectedChapterId, selectedTier, selectedSubtopic])
+    return activeChapter.counts[builderTier]
+  }, [activeChapter, builderTier])
 
   // Countdown timer for TIMED mode
   useEffect(() => {
@@ -185,59 +239,84 @@ export default function LastMinuteClient() {
     const timer = setInterval(() => {
       setSession(prev => {
         if (!prev || prev.mode !== 'TIMED' || prev.submitted) return prev
-        if (prev.timeLeftSec <= 1) {
-          return { ...prev, timeLeftSec: 0, submitted: true }
-        }
+        if (prev.timeLeftSec <= 1) return { ...prev, timeLeftSec: 0, submitted: true }
         return { ...prev, timeLeftSec: prev.timeLeftSec - 1 }
       })
     }, 1000)
     return () => clearInterval(timer)
   }, [session?.mode, session?.submitted])
 
-  const sets = useMemo(() => {
-    const out: Array<{ index: number; start: number; end: number; questions: PriorityQuestion[] }> = []
-    for (let i = 0; i < pool.length; i += SET_SIZE) {
-      const slice = pool.slice(i, i + SET_SIZE)
-      out.push({
-        index: out.length + 1,
-        start: i + 1,
-        end: i + slice.length,
-        questions: slice,
-      })
-    }
-    return out
-  }, [pool])
-
-  function startSession(
-    questions: PriorityQuestion[],
-    mode: 'PRACTICE' | 'TIMED',
+  async function launchQuiz({
+    tier,
+    subtopic = 'ALL',
+    mode,
+    count,
+    order,
+    label,
+  }: {
+    tier: TierKey
+    subtopic?: string
+    mode: 'PRACTICE' | 'TIMED'
+    count: CountChoice
+    order: OrderChoice
     label: string
-  ) {
-    if (questions.length === 0) return
-    setSession({
-      mode,
-      label,
-      questions,
-      currentIndex: 0,
-      answers: {},
-      submitted: false,
-      timeLeftSec: questions.length * 60, // 1 min per question
-    })
+  }) {
+    if (!selectedChapterId || launching) return
+    setLaunching(true)
+    try {
+      const params = new URLSearchParams({ tier, subtopic })
+      const res = await fetch(`/api/last-minute/${selectedChapterId}?${params.toString()}`)
+      const data = await res.json()
+      let list: PriorityQuestion[] = Array.isArray(data?.questions) ? data.questions : []
+      if (list.length === 0) return
+
+      if (order === 'SHUFFLED') {
+        list = shuffleArray(list)
+      }
+      if (count !== 'ALL' && list.length > count) {
+        list = list.slice(0, count)
+      }
+
+      setSession({
+        mode,
+        label,
+        questions: list,
+        currentIndex: 0,
+        answers: {},
+        submitted: false,
+        timeLeftSec: list.length * 60,
+      })
+    } catch (err) {
+      console.error(err)
+    } finally {
+      setLaunching(false)
+    }
   }
 
   function handleSelectOption(optKey: string) {
     setSession(prev => {
       if (!prev || prev.submitted) return prev
-      // In PRACTICE mode lock the choice after picking to give instant feedback
       if (prev.mode === 'PRACTICE' && prev.answers[prev.currentIndex]) return prev
-      return {
-        ...prev,
-        answers: { ...prev.answers, [prev.currentIndex]: optKey },
-      }
+      return { ...prev, answers: { ...prev.answers, [prev.currentIndex]: optKey } }
     })
   }
 
-  // ===== ACTIVE QUIZ / PRACTICE SESSION VIEW =====
+  function toggleSubtopic(name: string) {
+    setExpandedSubtopics(prev => ({ ...prev, [name]: !prev[name] }))
+  }
+
+  function expandAllSubtopics() {
+    if (!activeChapter) return
+    const next: Record<string, boolean> = {}
+    for (const s of activeChapter.subtopics) next[s.subtopic] = true
+    setExpandedSubtopics(next)
+  }
+
+  function collapseAllSubtopics() {
+    setExpandedSubtopics({})
+  }
+
+  // ===== ACTIVE QUIZ / PRACTICE SESSION =====
   if (session) {
     const totalQ = session.questions.length
     const answeredCount = Object.keys(session.answers).length
@@ -249,19 +328,27 @@ export default function LastMinuteClient() {
     if (session.submitted) {
       const pct = totalQ > 0 ? Math.round((score / totalQ) * 100) : 0
       return (
-        <div className="min-h-screen bg-[#FBF9F5] text-stone-900">
-          <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-stone-200 px-4 py-3">
+        <div className="min-h-screen bg-[#F8FAFC] text-slate-900">
+          <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-4 py-3">
             <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
               <button
                 onClick={() => setSession(null)}
-                className="inline-flex items-center gap-1.5 text-sm font-semibold text-stone-700 hover:text-stone-900"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-700 hover:text-slate-900 whitespace-nowrap"
               >
-                <ArrowLeft className="w-4 h-4" /> Back to Sets
+                <ArrowLeft className="w-4 h-4" /> Back
               </button>
-              <div className="text-sm font-bold text-stone-900 truncate">{session.label}</div>
+              <div className="text-sm font-bold text-slate-900 truncate">{session.label}</div>
               <button
-                onClick={() => startSession(session.questions, session.mode, session.label)}
-                className="inline-flex items-center gap-1.5 text-xs font-bold bg-stone-900 text-white px-3 py-1.5 rounded-lg hover:bg-stone-800"
+                onClick={() =>
+                  setSession({
+                    ...session,
+                    currentIndex: 0,
+                    answers: {},
+                    submitted: false,
+                    timeLeftSec: session.questions.length * 60,
+                  })
+                }
+                className="inline-flex items-center gap-1.5 text-xs font-bold bg-slate-900 text-white px-3 py-1.5 rounded-lg hover:bg-slate-800 whitespace-nowrap"
               >
                 <RotateCcw className="w-3.5 h-3.5" /> Retry
               </button>
@@ -269,23 +356,23 @@ export default function LastMinuteClient() {
           </header>
 
           <main className="max-w-4xl mx-auto px-4 py-6 space-y-6">
-            <div className="bg-white border border-stone-200 rounded-2xl p-6 shadow-xs flex flex-wrap items-center justify-between gap-4">
+            <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs flex flex-wrap items-center justify-between gap-4">
               <div>
-                <div className="text-xs font-bold uppercase tracking-wider text-stone-500">
-                  {session.mode === 'TIMED' ? 'Timed Quiz Complete' : 'Practice Complete'}
+                <div className="text-xs font-bold uppercase tracking-wider text-rose-600">
+                  {session.mode === 'TIMED' ? 'Timed Exam Complete' : 'Practice Complete'}
                 </div>
-                <h2 className="text-2xl font-black text-stone-900 mt-1">
+                <h2 className="text-2xl font-black text-slate-900 mt-1">
                   {score} / {totalQ} Correct ({pct}%)
                 </h2>
-                <p className="text-sm text-stone-600 mt-0.5">
+                <p className="text-sm text-slate-600 mt-0.5">
                   Attempted {answeredCount} of {totalQ} questions
                 </p>
               </div>
               <button
                 onClick={() => setSession(null)}
-                className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm"
+                className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm"
               >
-                Choose Another Set
+                Back to Modules
               </button>
             </div>
 
@@ -304,20 +391,20 @@ export default function LastMinuteClient() {
                 return (
                   <div
                     key={q.id}
-                    className="bg-white border border-stone-200 rounded-2xl p-5 space-y-4 shadow-2xs"
+                    className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-2xs"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-black text-stone-500">Q{idx + 1}</span>
+                        <span className="text-xs font-black text-slate-500">Q{idx + 1}</span>
                         <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${badge.cls}`}>
                           {badge.label}
                         </span>
                         {q.priority.isEvergreen && (
                           <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            <ShieldCheck className="w-3 h-3" /> Evergreen Core
+                            <ShieldCheck className="w-3 h-3" /> Evergreen
                           </span>
                         )}
-                        <span className="text-[11px] font-semibold text-stone-500">
+                        <span className="text-[11px] font-semibold text-slate-500">
                           {q.priority.subtopic}
                         </span>
                       </div>
@@ -332,7 +419,7 @@ export default function LastMinuteClient() {
                       )}
                     </div>
 
-                    <div className="text-[15px] font-semibold text-stone-900 leading-relaxed">
+                    <div className="text-[15px] font-semibold text-slate-900 leading-relaxed">
                       <FormattedQuestion
                         text={q.questionText}
                         layout={q.questionLayout}
@@ -346,7 +433,7 @@ export default function LastMinuteClient() {
                       {opts.map(opt => {
                         const isAns = opt.k === q.correctAnswer
                         const isPicked = opt.k === picked
-                        let cls = 'border-stone-200 bg-stone-50/70 text-stone-700'
+                        let cls = 'border-slate-200 bg-slate-50/70 text-slate-700'
                         if (isAns) cls = 'border-emerald-400 bg-emerald-50 text-emerald-950 font-semibold'
                         else if (isPicked) cls = 'border-rose-300 bg-rose-50 text-rose-900'
                         return (
@@ -362,11 +449,11 @@ export default function LastMinuteClient() {
                     </div>
 
                     {q.priority.reason && (
-                      <div className="text-xs text-stone-600 bg-stone-50 border border-stone-200/80 rounded-lg px-3 py-2">
-                        <strong className="text-stone-800">Why prioritized:</strong>{' '}
+                      <div className="text-xs text-slate-600 bg-slate-50 border border-slate-200/80 rounded-lg px-3 py-2">
+                        <strong className="text-slate-800">Why prioritized:</strong>{' '}
                         {q.priority.reason}
                         {q.priority.matchedPyqYears.length > 0 && (
-                          <span className="ml-1 text-stone-500">
+                          <span className="ml-1 text-slate-500">
                             (PYQ: {q.priority.matchedPyqYears.join(', ')})
                           </span>
                         )}
@@ -374,7 +461,7 @@ export default function LastMinuteClient() {
                     )}
 
                     {q.explanation && (
-                      <div className="pt-2 border-t border-stone-100">
+                      <div className="pt-2 border-t border-slate-100">
                         <FormattedExplanation text={q.explanation} />
                       </div>
                     )}
@@ -400,25 +487,25 @@ export default function LastMinuteClient() {
     ]
 
     return (
-      <div className="min-h-screen bg-[#FBF9F5] text-stone-900 flex flex-col">
-        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-stone-200 px-4 py-3">
+      <div className="min-h-screen bg-[#F8FAFC] text-slate-900 flex flex-col">
+        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-4 py-3">
           <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
             <button
               onClick={() => setSession(null)}
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-stone-700 hover:text-stone-900"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-700 hover:text-slate-900 whitespace-nowrap"
             >
               <ArrowLeft className="w-4 h-4" /> Exit
             </button>
-            <div className="text-xs sm:text-sm font-bold text-stone-900 truncate">
+            <div className="text-xs sm:text-sm font-bold text-slate-900 truncate">
               {session.label} · Q{session.currentIndex + 1}/{totalQ}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               {session.mode === 'TIMED' && (
                 <span
                   className={`inline-flex items-center gap-1 text-xs font-black px-2.5 py-1.5 rounded-lg border ${
                     session.timeLeftSec < 60
-                      ? 'bg-rose-50 text-rose-700 border-rose-200'
-                      : 'bg-stone-100 text-stone-800 border-stone-200'
+                      ? 'bg-rose-50 text-rose-700 border-rose-200 animate-pulse'
+                      : 'bg-slate-100 text-slate-800 border-slate-200'
                   }`}
                 >
                   <Clock className="w-3.5 h-3.5" /> {formatClock(session.timeLeftSec)}
@@ -426,7 +513,7 @@ export default function LastMinuteClient() {
               )}
               <button
                 onClick={() => setSession(prev => (prev ? { ...prev, submitted: true } : prev))}
-                className="text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg"
+                className="text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg whitespace-nowrap"
               >
                 Finish ({answeredCount}/{totalQ})
               </button>
@@ -435,7 +522,7 @@ export default function LastMinuteClient() {
         </header>
 
         <main className="max-w-3xl w-full mx-auto px-4 py-6 flex-1 space-y-5">
-          <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-5">
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-5">
             <div className="flex flex-wrap items-center gap-2">
               <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${badge.cls}`}>
                 {badge.label}
@@ -445,7 +532,7 @@ export default function LastMinuteClient() {
                   <ShieldCheck className="w-3 h-3" /> Evergreen Core
                 </span>
               )}
-              <span className="text-xs font-semibold text-stone-500">{q.priority.subtopic}</span>
+              <span className="text-xs font-semibold text-slate-500">{q.priority.subtopic}</span>
               {q.priority.matchedPyqYears.length > 0 && (
                 <span className="ml-auto text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-full">
                   PYQ: {q.priority.matchedPyqYears.join(', ')}
@@ -453,7 +540,7 @@ export default function LastMinuteClient() {
               )}
             </div>
 
-            <div className="text-base sm:text-lg font-semibold text-stone-900 leading-relaxed">
+            <div className="text-base sm:text-lg font-semibold text-slate-900 leading-relaxed">
               <FormattedQuestion
                 text={q.questionText}
                 layout={q.questionLayout}
@@ -466,15 +553,14 @@ export default function LastMinuteClient() {
               {opts.map(opt => {
                 const isPicked = picked === opt.k
                 const isAns = q.correctAnswer === opt.k
-                let cls = 'border-stone-200 bg-white hover:border-stone-400 hover:bg-stone-50 text-stone-800'
+                let cls = 'border-slate-200 bg-white hover:border-slate-400 hover:bg-slate-50 text-slate-800'
                 if (showInstant) {
                   if (isAns) cls = 'border-emerald-500 bg-emerald-50 text-emerald-950 font-semibold'
                   else if (isPicked) cls = 'border-rose-400 bg-rose-50 text-rose-900'
-                  else cls = 'border-stone-200 bg-stone-50/50 text-stone-500'
+                  else cls = 'border-slate-200 bg-slate-50/50 text-slate-500'
                 } else if (isPicked) {
                   cls = 'border-indigo-500 bg-indigo-50 text-indigo-950 font-semibold'
                 }
-
                 return (
                   <button
                     key={opt.k}
@@ -497,9 +583,9 @@ export default function LastMinuteClient() {
             </div>
 
             {showInstant && (
-              <div className="space-y-3 pt-4 border-t border-stone-200">
+              <div className="space-y-3 pt-4 border-t border-slate-200">
                 {q.priority.reason && (
-                  <div className="text-xs text-stone-700 bg-amber-50/70 border border-amber-200 rounded-xl px-3.5 py-2.5">
+                  <div className="text-xs text-slate-700 bg-amber-50/70 border border-amber-200 rounded-xl px-3.5 py-2.5">
                     <strong>Why it’s in {badge.label}:</strong> {q.priority.reason}
                   </div>
                 )}
@@ -508,7 +594,6 @@ export default function LastMinuteClient() {
             )}
           </div>
 
-          {/* Navigation Footer */}
           <div className="flex items-center justify-between gap-3">
             <button
               disabled={session.currentIndex === 0}
@@ -517,7 +602,7 @@ export default function LastMinuteClient() {
                   prev ? { ...prev, currentIndex: Math.max(0, prev.currentIndex - 1) } : prev
                 )
               }
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-stone-300 bg-white text-sm font-bold text-stone-700 disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-700 disabled:opacity-40"
             >
               <ChevronLeft className="w-4 h-4" /> Previous
             </button>
@@ -526,7 +611,7 @@ export default function LastMinuteClient() {
               {session.questions.map((item, idx) => {
                 const isCur = idx === session.currentIndex
                 const ans = session.answers[idx]
-                let dotCls = 'bg-stone-200 text-stone-600'
+                let dotCls = 'bg-slate-200 text-slate-600'
                 if (session.mode === 'PRACTICE' && ans) {
                   dotCls =
                     ans === item.correctAnswer
@@ -535,7 +620,7 @@ export default function LastMinuteClient() {
                 } else if (ans) {
                   dotCls = 'bg-indigo-500 text-white'
                 }
-                if (isCur) dotCls += ' ring-2 ring-stone-900 ring-offset-1'
+                if (isCur) dotCls += ' ring-2 ring-slate-900 ring-offset-1'
                 return (
                   <button
                     key={item.id}
@@ -557,7 +642,7 @@ export default function LastMinuteClient() {
                       : prev
                   )
                 }
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-sm font-bold text-white"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-sm font-bold text-white"
               >
                 Next <ChevronRight className="w-4 h-4" />
               </button>
@@ -575,257 +660,590 @@ export default function LastMinuteClient() {
     )
   }
 
-  // ===== BROWSER / PICKER VIEW =====
+  // ===== MAIN LAST MINUTE PRACTICE SHELL (Matches CourseDashboard Layout) =====
   return (
-    <div className="min-h-screen bg-[#FBF9F5] text-stone-900">
-      <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-stone-200 px-4 py-3">
-        <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-stone-600 hover:text-stone-900"
-            >
-              <ArrowLeft className="w-4 h-4" /> Dashboard
-            </Link>
-            <div className="h-5 w-px bg-stone-200" />
-            <div className="flex items-center gap-2">
-              <Flame className="w-5 h-5 text-amber-500" />
-              <h1 className="text-base sm:text-lg font-black tracking-tight">
-                Last Minute Practice
-              </h1>
+    <div className="flex h-screen overflow-hidden bg-[#F8FAFC] text-slate-900">
+      {/* Mobile Sidebar Backdrop */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/40 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
+      {/* Left Sidebar */}
+      <aside
+        className={`fixed lg:static inset-y-0 left-0 z-40 w-72 bg-white border-r border-slate-200 flex flex-col shrink-0 transition-transform duration-200 ${
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        }`}
+      >
+        {/* Brand Header */}
+        <div className="h-16 px-4 border-b border-slate-200 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-600 to-amber-500 text-white flex items-center justify-center shadow-xs shrink-0">
+              <Flame className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm font-black text-slate-900 truncate leading-tight">
+                Last Minute
+              </div>
+              <div className="text-[10px] font-bold uppercase tracking-wider text-rose-600 truncate">
+                Exam Sprint Mode
+              </div>
             </div>
           </div>
-          <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
-            <Sparkles className="w-3.5 h-3.5" /> 5-Yr NABARD PYQ + Evergreen Basics
-          </span>
-        </div>
-      </header>
-
-      <main className="max-w-5xl mx-auto px-4 py-6 space-y-6">
-        <div className="bg-white border border-stone-200 rounded-2xl p-5 shadow-2xs">
-          <p className="text-sm text-stone-700 leading-relaxed">
-            Your regular chapters and quizzes stay completely unchanged. Use{' '}
-            <strong>Last Minute Practice</strong> to revise highest-probability questions first:{' '}
-            <strong>Must Do + High Yield</strong> together give holistic chapter coverage, while{' '}
-            <strong>Optional</strong> holds everything else if time allows.
-          </p>
+          <button
+            className="lg:hidden text-slate-500"
+            onClick={() => setSidebarOpen(false)}
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
 
-        {loadingChapters ? (
-          <div className="flex items-center justify-center py-20 text-stone-500 gap-2">
-            <Loader2 className="w-5 h-5 animate-spin" /> Loading priority chapters...
+        {/* Urgency Countdown Card in Sidebar */}
+        <div className="p-3.5 border-b border-slate-200 shrink-0">
+          <div className="rounded-xl bg-gradient-to-br from-slate-900 via-rose-950 to-slate-900 text-white p-3.5 shadow-sm">
+            <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-rose-300">
+              <span>NABARD Grade A</span>
+              <span>Feb 1, 2027</span>
+            </div>
+            <div className="mt-1.5 flex items-baseline gap-2">
+              <span className="text-2xl font-black tabular-nums tracking-tight">
+                {countdown.days}
+              </span>
+              <span className="text-xs font-bold text-rose-200">
+                days left · {countdown.hours}h {countdown.mins}m
+              </span>
+            </div>
+            <div className="mt-2 h-1.5 w-full rounded-full bg-white/15 overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-amber-400 to-rose-500 rounded-full"
+                style={{ width: `${Math.min(100, Math.max(8, ((60 - Math.min(60, countdown.days)) / 60) * 100))}%` }}
+              />
+            </div>
+            <div className="mt-1.5 text-[10px] text-slate-300 font-medium">
+              {totalPrioritizedQuestions} priority Qs live across {chapters.length}{' '}
+              {chapters.length === 1 ? 'chapter' : 'chapters'}
+            </div>
           </div>
-        ) : chapters.length === 0 ? (
-          <div className="bg-white border border-stone-200 rounded-2xl p-10 text-center text-stone-600">
-            No chapters have been prioritized yet.
+        </div>
+
+        {/* Chapter List */}
+        <div className="flex-1 overflow-y-auto p-3 space-y-1">
+          <div className="px-2 pb-1.5 text-[10px] font-black uppercase tracking-wider text-slate-400">
+            Select Chapter
           </div>
-        ) : (
-          <>
-            {/* Chapter Pills */}
-            <div className="flex flex-wrap gap-2">
-              {chapters.map(ch => {
-                const active = ch.id === selectedChapterId
-                return (
-                  <button
-                    key={ch.id}
-                    onClick={() => {
-                      setSelectedChapterId(ch.id)
-                      setSelectedSubtopic('ALL')
-                    }}
-                    className={`px-4 py-2 rounded-xl text-sm font-bold border transition-all ${
-                      active
-                        ? 'bg-stone-900 text-white border-stone-900 shadow-xs'
-                        : 'bg-white text-stone-700 border-stone-200 hover:border-stone-400'
+          {(allChapters.length > 0 ? allChapters : chapters).map(ch => {
+            const summary = chapterMap.get(ch.id)
+            const isReady = Boolean(summary)
+            const isActive = ch.id === selectedChapterId
+            return (
+              <button
+                key={ch.id}
+                disabled={!isReady}
+                onClick={() => {
+                  if (!isReady) return
+                  setSelectedChapterId(ch.id)
+                  setExpandedSubtopics({})
+                  setSidebarOpen(false)
+                }}
+                className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-left transition-all ${
+                  isActive
+                    ? 'bg-rose-50 border border-rose-200 text-rose-950 shadow-2xs'
+                    : isReady
+                      ? 'hover:bg-slate-100 text-slate-800 border border-transparent'
+                      : 'opacity-45 cursor-not-allowed text-slate-500 border border-transparent'
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="text-base shrink-0">{getChapterIcon(ch.name)}</span>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold truncate">{ch.name}</div>
+                    <div className="text-[10px] text-slate-500 truncate">
+                      {summary
+                        ? `${summary.counts.MUST_DO} Must Do · ${summary.total} Qs`
+                        : 'Tagging soon'}
+                    </div>
+                  </div>
+                </div>
+                {isReady ? (
+                  <ChevronRight
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      isActive ? 'text-rose-600' : 'text-slate-400'
                     }`}
-                  >
-                    {ch.name}{' '}
-                    <span className={active ? 'text-stone-300' : 'text-stone-400'}>
-                      ({ch.total})
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
+                  />
+                ) : (
+                  <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-100 text-slate-400 shrink-0">
+                    Soon
+                  </span>
+                )}
+              </button>
+            )
+          })}
+        </div>
 
-            {activeChapter && (
+        {/* Clean Switcher Back to Classic Full Syllabus */}
+        <div className="p-3 border-t border-slate-200 bg-slate-50/70 shrink-0">
+          <Link
+            href="/?view=syllabus"
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-xs font-bold text-slate-700 transition-colors shadow-2xs"
+          >
+            <BookOpen className="w-3.5 h-3.5 text-slate-500" />
+            <span>Open Full Syllabus</span>
+          </Link>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col h-screen overflow-hidden min-w-0">
+        {/* Clean, Uncluttered Top Navbar */}
+        <header className="h-16 border-b border-slate-200 bg-white flex items-center justify-between gap-3 px-4 lg:px-8 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              className="lg:hidden text-slate-500 shrink-0"
+              onClick={() => setSidebarOpen(true)}
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <div className="flex items-center gap-2 text-sm whitespace-nowrap min-w-0">
+              <span className="text-slate-400 font-medium hidden sm:inline">Last Minute</span>
+              <span className="text-slate-300 hidden sm:inline">/</span>
+              <span className="font-bold text-slate-900 flex items-center gap-1.5 truncate">
+                {activeChapter && <span>{getChapterIcon(activeChapter.name)}</span>}
+                <span className="truncate">
+                  {activeChapter ? activeChapter.name : 'Exam Sprint'}
+                </span>
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0 whitespace-nowrap">
+            <span className="inline-flex items-center gap-1.5 text-xs font-black text-rose-700 bg-rose-50 border border-rose-200 px-3 py-1.5 rounded-full">
+              <Clock className="w-3.5 h-3.5" />
+              <span>{countdown.days}d left</span>
+              <span className="hidden sm:inline font-semibold text-rose-500">· Feb 1</span>
+            </span>
+            <Link
+              href="/?view=syllabus"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 px-3 py-1.5 rounded-lg transition-colors"
+              title="Switch to classic chapter & quiz view"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-slate-500" />
+              <span className="hidden sm:inline">Full Syllabus</span>
+            </Link>
+          </div>
+        </header>
+
+        {/* Scrollable Stage */}
+        <div className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-6">
+          <div className="max-w-5xl mx-auto space-y-6">
+            {loadingChapters ? (
+              <div className="flex items-center justify-center py-24 text-slate-500 gap-2">
+                <Loader2 className="w-5 h-5 animate-spin" /> Loading Last Minute Practice...
+              </div>
+            ) : !activeChapter ? (
+              <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center text-slate-600">
+                No prioritized chapters ready yet.
+              </div>
+            ) : (
               <>
-                {/* Tier Cards */}
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                  {[
-                    {
-                      key: 'MUST_DO' as TierKey,
-                      title: 'Must Do',
-                      subtitle: 'Most important • Unique core + evergreen',
-                      count: activeChapter.counts.MUST_DO,
-                      accent: 'border-rose-300 bg-rose-50/70 text-rose-900',
-                      activeRing: 'ring-2 ring-rose-500',
-                    },
-                    {
-                      key: 'HIGH_YIELD' as TierKey,
-                      title: 'High Yield',
-                      subtitle: 'Proximity matches & key variations',
-                      count: activeChapter.counts.HIGH_YIELD,
-                      accent: 'border-amber-300 bg-amber-50/70 text-amber-900',
-                      activeRing: 'ring-2 ring-amber-500',
-                    },
-                    {
-                      key: 'CORE' as TierKey,
-                      title: 'Must Do + High Yield',
-                      subtitle: 'Holistic chapter coverage',
-                      count: activeChapter.counts.MUST_DO + activeChapter.counts.HIGH_YIELD,
-                      accent: 'border-emerald-300 bg-emerald-50/70 text-emerald-900',
-                      activeRing: 'ring-2 ring-emerald-500',
-                    },
-                    {
-                      key: 'OPTIONAL' as TierKey,
-                      title: 'Optional',
-                      subtitle: 'Worth doing if time allows',
-                      count: activeChapter.counts.OPTIONAL,
-                      accent: 'border-stone-200 bg-white text-stone-800',
-                      activeRing: 'ring-2 ring-stone-700',
-                    },
-                  ].map(card => {
-                    const isSelected = selectedTier === card.key
-                    return (
-                      <button
-                        key={card.key}
-                        onClick={() => {
-                          setSelectedTier(card.key)
-                          setSelectedSubtopic('ALL')
-                        }}
-                        className={`text-left p-4 rounded-2xl border transition-all ${card.accent} ${
-                          isSelected ? `${card.activeRing} shadow-xs` : 'hover:shadow-2xs opacity-85 hover:opacity-100'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-black uppercase tracking-wider">
-                            {card.title}
-                          </span>
-                          <Target className="w-4 h-4 opacity-60" />
-                        </div>
-                        <div className="text-2xl font-black mt-2">{card.count} Qs</div>
-                        <div className="text-[11px] opacity-80 mt-1 leading-snug">
-                          {card.subtitle}
-                        </div>
-                      </button>
-                    )
-                  })}
+                {/* Urgency Banner */}
+                <div className="rounded-2xl bg-gradient-to-r from-slate-900 via-rose-950 to-slate-900 text-white px-5 py-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+                  <div className="space-y-0.5">
+                    <div className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-amber-300">
+                      <Zap className="w-3.5 h-3.5" /> Final Countdown · {countdown.days} Days to NABARD Grade A
+                    </div>
+                    <h1 className="text-lg sm:text-xl font-black tracking-tight">
+                      {activeChapter.name} — High-Probability Focus
+                    </h1>
+                    <p className="text-xs text-slate-300">
+                      Start with <strong>Must Do</strong>, then add <strong>High Yield</strong> for complete chapter coverage.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 bg-white/10 border border-white/15 rounded-xl px-3.5 py-2">
+                    <div className="text-center">
+                      <div className="text-lg font-black tabular-nums leading-none">{countdown.days}</div>
+                      <div className="text-[9px] font-bold uppercase text-rose-200 mt-0.5">Days</div>
+                    </div>
+                    <span className="text-white/40 font-bold">:</span>
+                    <div className="text-center">
+                      <div className="text-lg font-black tabular-nums leading-none">
+                        {String(countdown.hours).padStart(2, '0')}
+                      </div>
+                      <div className="text-[9px] font-bold uppercase text-rose-200 mt-0.5">Hrs</div>
+                    </div>
+                    <span className="text-white/40 font-bold">:</span>
+                    <div className="text-center">
+                      <div className="text-lg font-black tabular-nums leading-none">
+                        {String(countdown.mins).padStart(2, '0')}
+                      </div>
+                      <div className="text-[9px] font-bold uppercase text-rose-200 mt-0.5">Min</div>
+                    </div>
+                  </div>
                 </div>
 
-                {/* Subtopic Filter Chips */}
-                <div className="bg-white border border-stone-200 rounded-2xl p-4 space-y-2.5">
-                  <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-stone-500">
-                    <Layers className="w-3.5 h-3.5" /> Filter by Subtopic
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      onClick={() => setSelectedSubtopic('ALL')}
-                      className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all ${
-                        selectedSubtopic === 'ALL'
-                          ? 'bg-stone-900 text-white border-stone-900'
-                          : 'bg-stone-50 text-stone-700 border-stone-200 hover:border-stone-400'
-                      }`}
-                    >
-                      All Subtopics
-                    </button>
-                    {activeChapter.subtopics.map(sub => {
-                      const subCount =
-                        selectedTier === 'CORE'
-                          ? sub.MUST_DO + sub.HIGH_YIELD
-                          : sub[selectedTier]
-                      if (subCount === 0) return null
-                      const isActive = selectedSubtopic === sub.subtopic
-                      return (
-                        <button
-                          key={sub.subtopic}
-                          onClick={() => setSelectedSubtopic(sub.subtopic)}
-                          className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all ${
-                            isActive
-                              ? 'bg-indigo-600 text-white border-indigo-600'
-                              : 'bg-stone-50 text-stone-700 border-stone-200 hover:border-stone-400'
-                          }`}
-                        >
-                          {sub.subtopic}{' '}
-                          <span className={isActive ? 'text-indigo-200' : 'text-stone-400'}>
-                            ({subCount})
+                {/* Quick Launch Priority Quiz Builder (Matches Screenshot #2) */}
+                <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex items-start gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center shrink-0">
+                        <Sparkles className="w-5 h-5 text-rose-600" />
+                      </div>
+                      <div>
+                        <h2 className="text-base font-black text-slate-900">
+                          Priority Quiz Builder{' '}
+                          <span className="text-sm font-semibold text-indigo-600">
+                            ({activeChapter.name})
                           </span>
+                        </h2>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          Pick your priority bucket, question count, and order to launch instantly.
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Colored Tier Pills */}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {(
+                        [
+                          {
+                            key: 'MUST_DO' as TierKey,
+                            label: `Must Do (${activeChapter.counts.MUST_DO})`,
+                            dot: 'bg-rose-500',
+                            idle: 'bg-rose-50 text-rose-700 border-rose-200',
+                            active: 'bg-rose-600 text-white border-rose-600 shadow-xs',
+                          },
+                          {
+                            key: 'HIGH_YIELD' as TierKey,
+                            label: `High Yield (${activeChapter.counts.HIGH_YIELD})`,
+                            dot: 'bg-amber-500',
+                            idle: 'bg-amber-50 text-amber-800 border-amber-200',
+                            active: 'bg-amber-500 text-white border-amber-500 shadow-xs',
+                          },
+                          {
+                            key: 'CORE' as TierKey,
+                            label: `Both (${activeChapter.counts.MUST_DO + activeChapter.counts.HIGH_YIELD})`,
+                            dot: 'bg-emerald-500',
+                            idle: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                            active: 'bg-emerald-600 text-white border-emerald-600 shadow-xs',
+                          },
+                          {
+                            key: 'OPTIONAL' as TierKey,
+                            label: `Optional (${activeChapter.counts.OPTIONAL})`,
+                            dot: 'bg-slate-400',
+                            idle: 'bg-slate-100 text-slate-700 border-slate-200',
+                            active: 'bg-slate-800 text-white border-slate-800 shadow-xs',
+                          },
+                        ] as const
+                      ).map(pill => {
+                        const isActive = builderTier === pill.key
+                        return (
+                          <button
+                            key={pill.key}
+                            onClick={() => setBuilderTier(pill.key)}
+                            className={`inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full border transition-all whitespace-nowrap ${
+                              isActive ? pill.active : pill.idle
+                            }`}
+                          >
+                            <span
+                              className={`w-2 h-2 rounded-full ${
+                                isActive ? 'bg-white' : pill.dot
+                              }`}
+                            />
+                            <span>{pill.label}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Launcher Controls Row */}
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                      <div className="flex items-center gap-2 font-semibold text-slate-700">
+                        <Target className="w-4 h-4 text-rose-500 shrink-0" />
+                        <span>
+                          Ready to launch:{' '}
+                          <strong className="text-indigo-700">
+                            {getTierLabel(builderTier)} Questions in {activeChapter.name}
+                          </strong>{' '}
+                          <span className="text-slate-500 font-normal">
+                            ({builderAvailableCount} available)
+                          </span>
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                      <div className="flex flex-wrap items-center gap-4">
+                        {/* Count Selector */}
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-bold text-slate-500 mr-0.5">Count:</span>
+                          {([15, 25, 50, 'ALL'] as CountChoice[]).map(val => {
+                            const active = countChoice === val
+                            return (
+                              <button
+                                key={String(val)}
+                                onClick={() => setCountChoice(val)}
+                                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-all ${
+                                  active
+                                    ? 'bg-slate-900 text-white border-slate-900'
+                                    : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'
+                                }`}
+                              >
+                                {val === 'ALL' ? 'All' : `${val} Qs`}
+                              </button>
+                            )
+                          })}
+                        </div>
+
+                        {/* Order Selector */}
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-bold text-slate-500 mr-0.5">Order:</span>
+                          {(
+                            [
+                              { k: 'SHUFFLED' as OrderChoice, label: 'Shuffled' },
+                              { k: 'TOPIC' as OrderChoice, label: 'Topic Order' },
+                            ] as const
+                          ).map(opt => {
+                            const active = orderChoice === opt.k
+                            return (
+                              <button
+                                key={opt.k}
+                                onClick={() => setOrderChoice(opt.k)}
+                                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-all ${
+                                  active
+                                    ? 'bg-slate-900 text-white border-slate-900'
+                                    : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Launch Buttons */}
+                      <div className="flex items-center gap-2">
+                        <button
+                          disabled={launching || builderAvailableCount === 0}
+                          onClick={() =>
+                            launchQuiz({
+                              tier: builderTier,
+                              mode: 'PRACTICE',
+                              count: countChoice,
+                              order: orderChoice,
+                              label: `${activeChapter.name} · ${getTierLabel(builderTier)}`,
+                            })
+                          }
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs sm:text-sm font-bold shadow-xs transition-colors"
+                        >
+                          <Play className="w-3.5 h-3.5 fill-white" /> Practice Mode
                         </button>
+                        <button
+                          disabled={launching || builderAvailableCount === 0}
+                          onClick={() =>
+                            launchQuiz({
+                              tier: builderTier,
+                              mode: 'TIMED',
+                              count: countChoice,
+                              order: orderChoice,
+                              label: `${activeChapter.name} · ${getTierLabel(builderTier)}`,
+                            })
+                          }
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-indigo-50 disabled:opacity-50 border border-indigo-300 text-indigo-700 text-xs sm:text-sm font-bold transition-colors"
+                        >
+                          <Zap className="w-3.5 h-3.5" /> Timed Exam
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Subtopic Modules Accordion List (Matches Screenshot #3) */}
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-base font-black text-slate-900 flex items-center gap-2">
+                        <Layers className="w-4 h-4 text-indigo-600" />
+                        <span>Subtopic Modules & Priority Quizzes</span>
+                      </h2>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Click any subtopic to practice its Must Do, High Yield, or Optional questions.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={expandAllSubtopics}
+                        className="text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-3 py-1.5 rounded-lg"
+                      >
+                        Expand All
+                      </button>
+                      <button
+                        onClick={collapseAllSubtopics}
+                        className="text-xs font-bold text-slate-600 bg-white hover:bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-lg"
+                      >
+                        Collapse All
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {activeChapter.subtopics.map((sub, idx) => {
+                      const isOpen = Boolean(expandedSubtopics[sub.subtopic])
+                      return (
+                        <div
+                          key={sub.subtopic}
+                          className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-2xs transition-shadow hover:shadow-xs"
+                        >
+                          <button
+                            onClick={() => toggleSubtopic(sub.subtopic)}
+                            className="w-full px-5 py-4 flex items-center justify-between gap-4 text-left"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <span className="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-100 flex items-center justify-center text-xs font-black shrink-0">
+                                {idx + 1}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="text-sm sm:text-[15px] font-bold text-slate-900 truncate">
+                                  {sub.subtopic}
+                                </div>
+                                <div className="text-[11px] text-slate-500 mt-0.5">
+                                  {sub.MUST_DO + sub.HIGH_YIELD} holistic core Qs
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                              <div className="hidden sm:flex items-center gap-1.5">
+                                <span
+                                  title="Must Do"
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold"
+                                >
+                                  <span className="w-2 h-2 rounded-full bg-rose-500" />
+                                  {sub.MUST_DO}
+                                </span>
+                                <span
+                                  title="High Yield"
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-bold"
+                                >
+                                  <span className="w-2 h-2 rounded-full bg-amber-500" />
+                                  {sub.HIGH_YIELD}
+                                </span>
+                                <span
+                                  title="Optional"
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-bold"
+                                >
+                                  <span className="w-2 h-2 rounded-full bg-slate-400" />
+                                  {sub.OPTIONAL}
+                                </span>
+                              </div>
+                              <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold whitespace-nowrap">
+                                {sub.total} Qs
+                              </span>
+                              <ChevronDown
+                                className={`w-4 h-4 text-slate-400 transition-transform ${
+                                  isOpen ? 'rotate-180' : ''
+                                }`}
+                              />
+                            </div>
+                          </button>
+
+                          {isOpen && (
+                            <div className="px-5 pb-4 pt-1 border-t border-slate-100 bg-slate-50/50 space-y-2">
+                              {(
+                                [
+                                  {
+                                    key: 'MUST_DO' as TierKey,
+                                    name: 'Must Do',
+                                    desc: 'Highest-probability PYQ facts & Evergreen basics',
+                                    count: sub.MUST_DO,
+                                    dot: 'bg-rose-500',
+                                    border: 'border-rose-200',
+                                  },
+                                  {
+                                    key: 'HIGH_YIELD' as TierKey,
+                                    name: 'High Yield',
+                                    desc: 'Proximity matches & important variations',
+                                    count: sub.HIGH_YIELD,
+                                    dot: 'bg-amber-500',
+                                    border: 'border-amber-200',
+                                  },
+                                  {
+                                    key: 'OPTIONAL' as TierKey,
+                                    name: 'Optional',
+                                    desc: 'Extra practice if time allows',
+                                    count: sub.OPTIONAL,
+                                    dot: 'bg-slate-400',
+                                    border: 'border-slate-200',
+                                  },
+                                ] as const
+                              ).map(row => (
+                                <div
+                                  key={row.key}
+                                  className={`bg-white border ${row.border} rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3`}
+                                >
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${row.dot}`} />
+                                    <div>
+                                      <div className="text-sm font-bold text-slate-900">
+                                        {row.name}{' '}
+                                        <span className="text-slate-400 font-semibold">
+                                          ({row.count} Qs)
+                                        </span>
+                                      </div>
+                                      <div className="text-[11px] text-slate-500">{row.desc}</div>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex items-center gap-2 shrink-0">
+                                    <button
+                                      disabled={row.count === 0 || launching}
+                                      onClick={() =>
+                                        launchQuiz({
+                                          tier: row.key,
+                                          subtopic: sub.subtopic,
+                                          mode: 'PRACTICE',
+                                          count: 'ALL',
+                                          order: orderChoice,
+                                          label: `${sub.subtopic} · ${row.name}`,
+                                        })
+                                      }
+                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 text-xs font-bold text-slate-800"
+                                    >
+                                      <BookOpen className="w-3.5 h-3.5" /> Practice
+                                    </button>
+                                    <button
+                                      disabled={row.count === 0 || launching}
+                                      onClick={() =>
+                                        launchQuiz({
+                                          tier: row.key,
+                                          subtopic: sub.subtopic,
+                                          mode: 'TIMED',
+                                          count: 'ALL',
+                                          order: orderChoice,
+                                          label: `${sub.subtopic} · ${row.name}`,
+                                        })
+                                      }
+                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-xs font-bold text-white"
+                                    >
+                                      <Zap className="w-3.5 h-3.5" /> Timed Exam
+                                    </button>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
                       )
                     })}
                   </div>
                 </div>
 
-                {/* Sets of 25 */}
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-sm font-black uppercase tracking-wider text-stone-700">
-                      Practice Sets (25 Questions per Set)
-                    </h2>
-                    <span className="text-xs font-semibold text-stone-500">
-                      {pool.length} question{pool.length === 1 ? '' : 's'} matched
-                    </span>
-                  </div>
-
-                  {loadingPool ? (
-                    <div className="flex items-center justify-center py-12 text-stone-500 gap-2 bg-white border border-stone-200 rounded-2xl">
-                      <Loader2 className="w-4 h-4 animate-spin" /> Loading sets...
-                    </div>
-                  ) : sets.length === 0 ? (
-                    <div className="bg-white border border-stone-200 rounded-2xl p-8 text-center text-sm text-stone-500">
-                      No questions in this filter combination.
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {sets.map(s => {
-                        const label = `${activeChapter.name} · ${
-                          selectedTier === 'CORE'
-                            ? 'Must Do + High Yield'
-                            : selectedTier === 'MUST_DO'
-                              ? 'Must Do'
-                              : selectedTier === 'HIGH_YIELD'
-                                ? 'High Yield'
-                                : 'Optional'
-                        }${selectedSubtopic !== 'ALL' ? ` · ${selectedSubtopic}` : ''} · Set ${s.index}`
-                        return (
-                          <div
-                            key={s.index}
-                            className="bg-white border border-stone-200 rounded-2xl p-4 flex items-center justify-between gap-3 shadow-2xs hover:border-stone-300 transition-colors"
-                          >
-                            <div>
-                              <div className="text-sm font-black text-stone-900">
-                                Set {s.index}{' '}
-                                <span className="text-stone-400 font-semibold">
-                                  (Q{s.start}–{s.end})
-                                </span>
-                              </div>
-                              <div className="text-xs text-stone-500 mt-0.5">
-                                {s.questions.length} Qs · ~{s.questions.length} min timed
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-2 shrink-0">
-                              <button
-                                onClick={() => startSession(s.questions, 'PRACTICE', label)}
-                                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-xs font-bold text-stone-800"
-                              >
-                                <BookOpen className="w-3.5 h-3.5" /> Practice
-                              </button>
-                              <button
-                                onClick={() => startSession(s.questions, 'TIMED', label)}
-                                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-xs font-bold text-white"
-                              >
-                                <Timer className="w-3.5 h-3.5" /> Timed Quiz
-                              </button>
-                            </div>
-                          </div>
-                        )
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                {/* Collapsible Content Gap Callout */}
-                {activeChapter.gaps && activeChapter.gaps.length > 0 && (
-                  <div className="bg-amber-50/60 border border-amber-200 rounded-2xl p-4">
+                {/* STRICTLY ADMIN-ONLY Content Gap Note */}
+                {isAdmin && activeChapter.gaps && activeChapter.gaps.length > 0 && (
+                  <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-4">
                     <button
                       onClick={() => setShowGaps(prev => !prev)}
                       className="w-full flex items-center justify-between gap-2 text-left"
@@ -833,8 +1251,8 @@ export default function LastMinuteClient() {
                       <div className="flex items-center gap-2 text-sm font-bold text-amber-900">
                         <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
                         <span>
-                          Admin Coverage Note: {activeChapter.gaps.length} PYQ subtopic
-                          {activeChapter.gaps.length === 1 ? '' : 's'} thin or missing on Ardshala
+                          Admin Only — Coverage Gaps: {activeChapter.gaps.length} PYQ subtopic
+                          {activeChapter.gaps.length === 1 ? '' : 's'} thin or missing
                         </span>
                       </div>
                       <span className="text-xs font-bold text-amber-700">
@@ -873,9 +1291,9 @@ export default function LastMinuteClient() {
                 )}
               </>
             )}
-          </>
-        )}
-      </main>
+          </div>
+        </div>
+      </div>
     </div>
   )
 }

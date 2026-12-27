@@ -2,18 +2,27 @@ import { NextResponse } from 'next/server'
 import fs from 'node:fs'
 import path from 'node:path'
 import prisma from '@/lib/prisma'
+import { checkAdminAuth } from '@/lib/adminAuth'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET() {
   try {
-    const grouped = await prisma.questionPriority.groupBy({
-      by: ['chapterId', 'tier'],
-      _count: { _all: true },
-    })
+    const isAdmin = await checkAdminAuth()
+
+    const [grouped, allChapters] = await Promise.all([
+      prisma.questionPriority.groupBy({
+        by: ['chapterId', 'tier'],
+        _count: { _all: true },
+      }),
+      prisma.chapter.findMany({
+        select: { id: true, name: true, order: true },
+        orderBy: [{ order: 'asc' }, { name: 'asc' }],
+      }),
+    ])
 
     if (grouped.length === 0) {
-      return NextResponse.json({ chapters: [] })
+      return NextResponse.json({ isAdmin, chapters: [], allChapters })
     }
 
     const chapterIds = Array.from(new Set(grouped.map(g => g.chapterId)))
@@ -65,27 +74,29 @@ export async function GET() {
         }
       }
 
-      // Optional gap summary from local checkpoint JSON if present
+      // Admin-only gap summary from local checkpoint JSON
       let gaps: unknown[] = []
-      try {
-        const gapFile = path.join(
-          process.cwd(),
-          'checkpoints',
-          `pyq_tag_ch${ch.id}_v3_results.json`
-        )
-        if (fs.existsSync(gapFile)) {
-          const parsed = JSON.parse(fs.readFileSync(gapFile, 'utf8'))
-          if (Array.isArray(parsed?.gaps)) {
-            gaps = parsed.gaps.filter(
-              (g: any) =>
-                g?.status === 'CRITICAL GAP' ||
-                g?.status === 'UNDER-COVERED' ||
-                g?.status === 'MISSING'
-            )
+      if (isAdmin) {
+        try {
+          const gapFile = path.join(
+            process.cwd(),
+            'checkpoints',
+            `pyq_tag_ch${ch.id}_v3_results.json`
+          )
+          if (fs.existsSync(gapFile)) {
+            const parsed = JSON.parse(fs.readFileSync(gapFile, 'utf8'))
+            if (Array.isArray(parsed?.gaps)) {
+              gaps = parsed.gaps.filter(
+                (g: any) =>
+                  g?.status === 'CRITICAL GAP' ||
+                  g?.status === 'UNDER-COVERED' ||
+                  g?.status === 'MISSING'
+              )
+            }
           }
+        } catch {
+          // Non-fatal
         }
-      } catch {
-        // Non-fatal
       }
 
       return {
@@ -99,7 +110,7 @@ export async function GET() {
       }
     })
 
-    return NextResponse.json({ chapters: payload })
+    return NextResponse.json({ isAdmin, chapters: payload, allChapters })
   } catch (err) {
     console.error('Error in GET /api/last-minute:', err)
     return NextResponse.json(

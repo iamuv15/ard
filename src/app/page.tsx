@@ -1,15 +1,17 @@
 import prisma from '@/lib/prisma'
 import { getUserSession } from '@/lib/auth'
 import CourseDashboard from '@/components/CourseDashboard'
+import LastMinuteClient from '@/components/LastMinuteClient'
 import PublicLandingPage from '@/components/PublicLandingPage'
 
 export const dynamic = 'force-dynamic'
 
 export default async function Home(props: {
-  searchParams?: Promise<{ chapterId?: string }>
+  searchParams?: Promise<{ chapterId?: string; view?: string }>
 }) {
   const session = await getUserSession()
   const resolvedSearchParams = props.searchParams ? await props.searchParams : {}
+  const viewMode = resolvedSearchParams?.view
   const initialChapterIdRaw = resolvedSearchParams?.chapterId
     ? parseInt(resolvedSearchParams.chapterId, 10)
     : undefined
@@ -43,7 +45,13 @@ export default async function Home(props: {
     return <PublicLandingPage chapters={chapters} />
   }
 
-  // If logged in: Show the actual course dashboard with full quiz access
+  // Default for logged-in users: open Last Minute Practice mode unless user explicitly
+  // switches back to the classic full syllabus (`?view=syllabus`) or deep-links a chapter.
+  if (viewMode !== 'syllabus' && !initialChapterId) {
+    return <LastMinuteClient />
+  }
+
+  // Classic full syllabus dashboard
   let mistakeCount = 0
   let bookmarkCount = 0
   const chapterMistakesCount: Record<number, number> = {}
