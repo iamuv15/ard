@@ -3,22 +3,51 @@
 import React from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import remarkMath from 'remark-math'
+import rehypeKatex from 'rehype-katex'
+import 'katex/dist/katex.min.css'
 
 interface FormattedExplanationProps {
   text: string
   className?: string
 }
 
+/**
+ * Normalizes AI-generated LaTeX quirks before remark-math / KaTeX parses it:
+ * - Converts \[...\] -> $$...$$ and \(...\) -> $...$
+ * - Repairs mismatched delimiters ($$...$ -> $$...$$, $...$$ -> $$...$$)
+ * - Unwraps double-escaped backslashes (\\frac -> \frac, \\text -> \text)
+ */
+function normalizeLatex(input: string): string {
+  let text = input
+    // Un-double-escape common LaTeX commands
+    .replace(/\\\\(frac|text|times|left|right|sqrt|sum|leq|geq|approx|rightarrow|cdot|div|pm|alpha|beta|gamma|mu|sigma|Delta|circ|mathrm|mathbf)/g, '\\$1')
+    // Bracket / paren delimiters -> dollar delimiters
+    .replace(/\\\[([\s\S]*?)\\\]/g, (_, inner) => `\n\n$$\n${inner.trim()}\n$$\n\n`)
+    .replace(/\\\(([\s\S]*?)\\\)/g, (_, inner) => `$${inner.trim()}$`)
+
+  // Fix mismatched $$ ... $ (starts with $$ and closes with a single $)
+  text = text.replace(/\$\$([^$\n]+)\$(?!\$)/g, (_, inner) => `$$${inner.trim()}$$`)
+  // Fix mismatched $ ... $$ (starts with single $ and closes with $$)
+  text = text.replace(/(?<!\$)\$([^$\n]+)\$\$/g, (_, inner) => `$$${inner.trim()}$$`)
+
+  // Ensure display math blocks sit on their own lines so remark-math renders them cleanly
+  text = text.replace(/\$\$([\s\S]*?)\$\$/g, (_, inner) => `\n\n$$\n${inner.trim()}\n$$\n\n`)
+
+  return text
+}
+
 export function FormattedExplanation({ text, className = '' }: FormattedExplanationProps) {
   if (!text) return null
 
-  // Clean any leftover [cite: xx] citation tags from raw text
-  const cleanedText = text.replace(/\[cite:\s*\d+\]/gi, '').trim()
+  // Clean any leftover [cite: xx] citation tags from raw text and normalize LaTeX
+  const cleanedText = normalizeLatex(text.replace(/\[cite:\s*\d+\]/gi, '').trim())
 
   return (
-    <div className={`max-w-none text-slate-800 leading-relaxed ${className}`}>
+    <div className={`max-w-none text-slate-800 leading-relaxed [&_.katex-display]:overflow-x-auto [&_.katex-display]:py-3 [&_.katex-display]:px-4 [&_.katex-display]:my-3 [&_.katex-display]:rounded-xl [&_.katex-display]:bg-slate-50 [&_.katex-display]:border [&_.katex-display]:border-slate-200 ${className}`}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={[remarkGfm, remarkMath]}
+        rehypePlugins={[rehypeKatex]}
         components={{
           table: ({ children }) => (
             <div className="overflow-x-auto my-3.5 rounded-xl border border-slate-250 bg-white shadow-xs">

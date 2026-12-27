@@ -35,6 +35,20 @@ import { sanitizeQuestionText } from '@/lib/sanitizeQuestion'
 type TierKey = 'MUST_DO' | 'HIGH_YIELD' | 'CORE' | 'OPTIONAL'
 type CountChoice = 15 | 25 | 50 | 'ALL'
 type OrderChoice = 'SHUFFLED' | 'TOPIC'
+type StatusChoice = 'ALL' | 'UNATTEMPTED' | 'INCORRECT'
+
+type ResumeSessionMeta = {
+  id: string
+  chapterId: number
+  tier: string
+  subtopic: string
+  mode: 'PRACTICE' | 'TIMED'
+  label: string
+  totalQuestions: number
+  currentIndex: number
+  answeredCount: number
+  updatedAt: string
+}
 
 type SubtopicStat = {
   subtopic: string
@@ -63,6 +77,7 @@ type ChapterSummary = {
     OPTIONAL: number
   }
   evergreenCount: number
+  progress?: { attempted: number; correct: number; incorrect: number }
   subtopics: SubtopicStat[]
   gaps: GapRow[]
 }
@@ -208,6 +223,8 @@ export default function LastMinuteClient() {
   const [builderTier, setBuilderTier] = useState<TierKey>('MUST_DO')
   const [countChoice, setCountChoice] = useState<CountChoice>(25)
   const [orderChoice, setOrderChoice] = useState<OrderChoice>('SHUFFLED')
+  const [statusChoice, setStatusChoice] = useState<StatusChoice>('ALL')
+  const [resumeSession, setResumeSession] = useState<ResumeSessionMeta | null>(null)
   const [launching, setLaunching] = useState(false)
 
   // Subtopic accordion state (matching screenshot #3)
@@ -218,6 +235,8 @@ export default function LastMinuteClient() {
 
   // Active quiz/practice session
   const [session, setSession] = useState<{
+    id?: string
+    chapterId: number
     mode: 'PRACTICE' | 'TIMED'
     label: string
     questions: PriorityQuestion[]
@@ -227,24 +246,27 @@ export default function LastMinuteClient() {
     timeLeftSec: number
   } | null>(null)
 
-  useEffect(() => {
-    let active = true
-    setLoadingChapters(true)
-    fetch('/api/last-minute')
+  function refreshOverview() {
+    return fetch('/api/last-minute')
       .then(r => r.json())
       .then(data => {
-        if (!active) return
         setIsAdmin(Boolean(data?.isAdmin))
+        setResumeSession(data?.resumeSession || null)
         const list: ChapterSummary[] = Array.isArray(data?.chapters) ? data.chapters : []
         const all: BasicChapter[] = Array.isArray(data?.allChapters) ? data.allChapters : []
         setChapters(list)
         setAllChapters(all)
-        if (list.length > 0) setSelectedChapterId(list[0].id)
+        setSelectedChapterId(prev => prev ?? (list.length > 0 ? list[0].id : null))
       })
       .catch(err => console.error(err))
-      .finally(() => {
-        if (active) setLoadingChapters(false)
-      })
+  }
+
+  useEffect(() => {
+    let active = true
+    setLoadingChapters(true)
+    refreshOverview().finally(() => {
+      if (active) setLoadingChapters(false)
+    })
     return () => {
       active = false
     }
@@ -285,12 +307,69 @@ export default function LastMinuteClient() {
     return () => clearInterval(timer)
   }, [session?.mode, session?.submitted])
 
+  // Silent debounced save of session progress whenever index/answers/submitted change
+  useEffect(() => {
+    if (!session?.id) return
+    const timer = setTimeout(() => {
+      fetch('/api/last-minute/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: session.id,
+          currentIndex: session.currentIndex,
+          answersJson: session.answers,
+          timeLeftSec: session.mode === 'TIMED' ? session.timeLeftSec : null,
+          isCompleted: session.submitted,
+        }),
+      }).catch(() => {})
+    }, 350)
+    return () => clearTimeout(timer)
+  }, [session?.id, session?.currentIndex, session?.answers, session?.submitted])
+
+  async function handleResumeSession() {
+    if (!resumeSession || launching) return
+    setLaunching(true)
+    try {
+      const res = await fetch(`/api/last-minute/session?id=${encodeURIComponent(resumeSession.id)}`)
+      const data = await res.json()
+      const s = data?.session
+      const list: PriorityQuestion[] = Array.isArray(data?.questions) ? data.questions : []
+      if (!s || list.length === 0) {
+        setResumeSession(null)
+        return
+      }
+      setSession({
+        id: s.id,
+        chapterId: s.chapterId,
+        mode: s.mode === 'TIMED' ? 'TIMED' : 'PRACTICE',
+        label: s.label,
+        questions: list,
+        currentIndex: Math.min(Math.max(0, Number(s.currentIndex) || 0), list.length - 1),
+        answers: s.answersJson && typeof s.answersJson === 'object' ? s.answersJson : {},
+        submitted: false,
+        timeLeftSec: typeof s.timeLeftSec === 'number' ? s.timeLeftSec : list.length * 60,
+      })
+    } catch (err) {
+      console.error(err)
+    } finally {
+      setLaunching(false)
+    }
+  }
+
+  async function handleDiscardResume() {
+    if (!resumeSession) return
+    const id = resumeSession.id
+    setResumeSession(null)
+    fetch(`/api/last-minute/session?id=${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => {})
+  }
+
   async function launchQuiz({
     tier,
     subtopic = 'ALL',
     mode,
     count,
     order,
+    status = 'ALL',
     label,
   }: {
     tier: TierKey
@@ -298,12 +377,13 @@ export default function LastMinuteClient() {
     mode: 'PRACTICE' | 'TIMED'
     count: CountChoice
     order: OrderChoice
+    status?: StatusChoice
     label: string
   }) {
     if (!selectedChapterId || launching) return
     setLaunching(true)
     try {
-      const params = new URLSearchParams({ tier, subtopic })
+      const params = new URLSearchParams({ tier, subtopic, status })
       const res = await fetch(`/api/last-minute/${selectedChapterId}?${params.toString()}`)
       const data = await res.json()
       let list: PriorityQuestion[] = Array.isArray(data?.questions) ? data.questions : []
@@ -316,7 +396,35 @@ export default function LastMinuteClient() {
         list = list.slice(0, count)
       }
 
+      // Persist session in background for "Continue where you left off"
+      let createdId: string | undefined
+      try {
+        const sRes = await fetch('/api/last-minute/session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chapterId: selectedChapterId,
+            tier,
+            subtopic,
+            mode,
+            label,
+            questionIds: list.map(q => q.id),
+            currentIndex: 0,
+            answersJson: {},
+            timeLeftSec: mode === 'TIMED' ? list.length * 60 : null,
+          }),
+        })
+        if (sRes.ok) {
+          const sData = await sRes.json()
+          createdId = sData?.session?.id
+        }
+      } catch {
+        // Non-blocking
+      }
+
       setSession({
+        id: createdId,
+        chapterId: selectedChapterId,
         mode,
         label,
         questions: list,
@@ -336,6 +444,18 @@ export default function LastMinuteClient() {
     setSession(prev => {
       if (!prev || prev.submitted) return prev
       if (prev.mode === 'PRACTICE' && prev.answers[prev.currentIndex]) return prev
+      const q = prev.questions[prev.currentIndex]
+      if (q) {
+        fetch('/api/last-minute/attempt', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            questionId: q.id,
+            chapterId: prev.chapterId,
+            isCorrect: optKey === q.correctAnswer,
+          }),
+        }).catch(() => {})
+      }
       return { ...prev, answers: { ...prev.answers, [prev.currentIndex]: optKey } }
     })
   }
@@ -408,7 +528,7 @@ export default function LastMinuteClient() {
                 </p>
               </div>
               <button
-                onClick={() => setSession(null)}
+                onClick={() => { setSession(null); refreshOverview() }}
                 className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm"
               >
                 Back to Modules
@@ -609,7 +729,7 @@ export default function LastMinuteClient() {
         <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-4 py-3">
           <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
             <button
-              onClick={() => setSession(null)}
+              onClick={() => { setSession(null); refreshOverview() }}
               className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-700 hover:text-slate-900 whitespace-nowrap"
             >
               <ArrowLeft className="w-4 h-4" /> Exit
@@ -1048,7 +1168,7 @@ export default function LastMinuteClient() {
                     <div className="text-xs font-bold truncate">{ch.name}</div>
                     <div className="text-[10px] text-slate-500 truncate">
                       {summary
-                        ? `${summary.pyqCount ? `${summary.pyqCount} PYQs · ` : ''}${summary.counts.MUST_DO} Must Do · ${summary.total} Qs`
+                        ? `${summary.pyqCount ? `${summary.pyqCount} PYQs · ` : ''}${summary.counts.MUST_DO} Must Do${summary.progress?.attempted ? ` · ${summary.progress.attempted}/${summary.total} done` : ` · ${summary.total} Qs`}`
                         : 'Tagging soon'}
                     </div>
                   </div>
@@ -1168,6 +1288,43 @@ export default function LastMinuteClient() {
                     </div>
                   </div>
                 </div>
+
+                {/* Continue Where You Left Off Banner */}
+                {resumeSession && (
+                  <div className="bg-indigo-50 border border-indigo-200 rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                        <Play className="w-4 h-4 fill-white" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-[10px] font-black uppercase tracking-wider text-indigo-600">
+                          Continue Where You Left Off
+                        </div>
+                        <div className="text-sm font-bold text-slate-900 truncate">
+                          {resumeSession.label}{' '}
+                          <span className="text-slate-500 font-semibold">
+                            · Q{resumeSession.currentIndex + 1} of {resumeSession.totalQuestions} ({resumeSession.answeredCount} answered)
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        disabled={launching}
+                        onClick={handleResumeSession}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold shadow-xs"
+                      >
+                        <Play className="w-3.5 h-3.5 fill-white" /> Resume
+                      </button>
+                      <button
+                        onClick={handleDiscardResume}
+                        className="px-3 py-2 rounded-xl border border-indigo-200 bg-white hover:bg-indigo-100/60 text-xs font-bold text-indigo-700"
+                      >
+                        Discard
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {/* Quick Launch Priority Quiz Builder (Matches Screenshot #2) */}
                 <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
@@ -1309,6 +1466,33 @@ export default function LastMinuteClient() {
                             )
                           })}
                         </div>
+
+                        {/* Progress Status Filter */}
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-bold text-slate-500 mr-0.5">Filter:</span>
+                          {(
+                            [
+                              { k: 'ALL' as StatusChoice, label: 'All' },
+                              { k: 'UNATTEMPTED' as StatusChoice, label: 'Unattempted' },
+                              { k: 'INCORRECT' as StatusChoice, label: 'Incorrect' },
+                            ] as const
+                          ).map(opt => {
+                            const active = statusChoice === opt.k
+                            return (
+                              <button
+                                key={opt.k}
+                                onClick={() => setStatusChoice(opt.k)}
+                                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-all ${
+                                  active
+                                    ? 'bg-indigo-600 text-white border-indigo-600'
+                                    : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            )
+                          })}
+                        </div>
                       </div>
 
                       {/* Launch Buttons */}
@@ -1321,6 +1505,7 @@ export default function LastMinuteClient() {
                               mode: 'PRACTICE',
                               count: countChoice,
                               order: orderChoice,
+                              status: statusChoice,
                               label: `${activeChapter.name} · ${getTierLabel(builderTier)}`,
                             })
                           }
@@ -1336,6 +1521,7 @@ export default function LastMinuteClient() {
                               mode: 'TIMED',
                               count: countChoice,
                               order: orderChoice,
+                              status: statusChoice,
                               label: `${activeChapter.name} · ${getTierLabel(builderTier)}`,
                             })
                           }

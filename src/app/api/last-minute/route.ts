@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import prisma from '@/lib/prisma'
 import { checkAdminAuth } from '@/lib/adminAuth'
+import { getUserSession } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
 
@@ -52,10 +53,10 @@ function loadPyqCountsByChapter(): Map<number, number> {
 
 export async function GET() {
   try {
-    const isAdmin = await checkAdminAuth()
+    const [isAdmin, user] = await Promise.all([checkAdminAuth(), getUserSession()])
     const pyqCountMap = loadPyqCountsByChapter()
 
-    const [grouped, allChapters] = await Promise.all([
+    const [grouped, allChapters, activeSession, attemptLogs] = await Promise.all([
       prisma.questionPriority.groupBy({
         by: ['chapterId', 'tier'],
         _count: { _all: true },
@@ -64,10 +65,69 @@ export async function GET() {
         select: { id: true, name: true, order: true },
         orderBy: [{ order: 'asc' }, { name: 'asc' }],
       }),
+      user
+        ? prisma.userPracticeSession.findFirst({
+            where: { userId: user.id, isCompleted: false },
+            orderBy: { updatedAt: 'desc' },
+            select: {
+              id: true,
+              chapterId: true,
+              tier: true,
+              subtopic: true,
+              mode: true,
+              label: true,
+              questionIds: true,
+              currentIndex: true,
+              answersJson: true,
+              updatedAt: true,
+            },
+          })
+        : Promise.resolve(null),
+      user
+        ? prisma.questionAttemptLog.findMany({
+            where: { userId: user.id },
+            orderBy: { createdAt: 'desc' },
+            select: { questionId: true, chapterId: true, isCorrect: true },
+          })
+        : Promise.resolve([]),
     ])
 
+    // Compute per-chapter distinct attempted & latest-correct counts
+    const latestByQ = new Map<number, { chapterId: number; isCorrect: boolean }>()
+    for (const log of attemptLogs) {
+      if (!latestByQ.has(log.questionId)) {
+        latestByQ.set(log.questionId, { chapterId: log.chapterId, isCorrect: log.isCorrect })
+      }
+    }
+    const progressByChapter = new Map<number, { attempted: number; correct: number; incorrect: number }>()
+    for (const { chapterId, isCorrect } of latestByQ.values()) {
+      const cur = progressByChapter.get(chapterId) || { attempted: 0, correct: 0, incorrect: 0 }
+      cur.attempted++
+      if (isCorrect) cur.correct++
+      else cur.incorrect++
+      progressByChapter.set(chapterId, cur)
+    }
+
+    const resumeSession = activeSession
+      ? {
+          id: activeSession.id,
+          chapterId: activeSession.chapterId,
+          tier: activeSession.tier,
+          subtopic: activeSession.subtopic,
+          mode: activeSession.mode,
+          label: activeSession.label,
+          totalQuestions: activeSession.questionIds.length,
+          currentIndex: activeSession.currentIndex,
+          answeredCount:
+            activeSession.answersJson && typeof activeSession.answersJson === 'object'
+              ? Object.keys(activeSession.answersJson as Record<string, unknown>).length
+              : 0,
+          updatedAt: activeSession.updatedAt,
+        }
+      : null
+
     if (grouped.length === 0) {
-      return NextResponse.json({ isAdmin, chapters: [], allChapters })
+      return NextResponse.json({ isAdmin, chapters: [], allChapters, resumeSession })
     }
 
     const chapterIds = Array.from(new Set(grouped.map(g => g.chapterId)))
@@ -151,6 +211,7 @@ export async function GET() {
         total: counts.MUST_DO + counts.HIGH_YIELD + counts.OPTIONAL,
         counts,
         evergreenCount: evergreenMap.get(ch.id) || 0,
+        progress: progressByChapter.get(ch.id) || { attempted: 0, correct: 0, incorrect: 0 },
         subtopics: Object.values(subMap).sort((a, b) => b.total - a.total),
         gaps,
       }
@@ -168,7 +229,7 @@ export async function GET() {
       .map(ch => ({ ...ch, pyqCount: pyqCountMap.get(ch.id) || 0 }))
       .sort((a, b) => b.pyqCount - a.pyqCount || a.name.localeCompare(b.name))
 
-    return NextResponse.json({ isAdmin, chapters: payload, allChapters: sortedAllChapters })
+    return NextResponse.json({ isAdmin, chapters: payload, allChapters: sortedAllChapters, resumeSession })
   } catch (err) {
     console.error('Error in GET /api/last-minute:', err)
     return NextResponse.json(

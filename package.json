@@ -21,6 +21,7 @@
     "@types/bcryptjs": "^2.4.6",
     "bcryptjs": "^3.0.3",
     "jose": "^6.2.8",
+    "katex": "^0.19.4",
     "lucide-react": "^1.30.0",
     "mermaid": "^12.4.1",
     "msedge-tts": "^2.1.1",
@@ -28,7 +29,9 @@
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "react-markdown": "^10.1.0",
+    "rehype-katex": "^7.0.1",
     "remark-gfm": "^4.0.1",
+    "remark-math": "^6.0.0",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {

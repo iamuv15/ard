@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
+import { getUserSession } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
 
@@ -23,6 +24,8 @@ export async function GET(
     const { searchParams } = new URL(request.url)
     const tierParam = (searchParams.get('tier') || 'CORE').toUpperCase()
     const subtopicParam = searchParams.get('subtopic') || 'ALL'
+    const statusParam = (searchParams.get('status') || 'ALL').toUpperCase()
+    const user = await getUserSession()
 
     const tierFilter =
       tierParam === 'CORE'
@@ -72,7 +75,27 @@ export async function GET(
       return a.questionId - b.questionId
     })
 
-    const questions = rows.map(r => ({
+    // Optional per-user status filter (UNATTEMPTED / INCORRECT / ALL)
+    const latestOutcome = new Map<number, boolean>()
+    if (user && (statusParam === 'UNATTEMPTED' || statusParam === 'INCORRECT')) {
+      const logs = await prisma.questionAttemptLog.findMany({
+        where: { userId: user.id, chapterId },
+        orderBy: { createdAt: 'desc' },
+        select: { questionId: true, isCorrect: true },
+      })
+      for (const l of logs) {
+        if (!latestOutcome.has(l.questionId)) latestOutcome.set(l.questionId, l.isCorrect)
+      }
+    }
+
+    const filteredRows =
+      statusParam === 'UNATTEMPTED' && user
+        ? rows.filter(r => !latestOutcome.has(r.question.id))
+        : statusParam === 'INCORRECT' && user
+          ? rows.filter(r => latestOutcome.get(r.question.id) === false)
+          : rows
+
+    const questions = filteredRows.map(r => ({
       id: r.question.id,
       questionText: r.question.questionText,
       questionLayout: r.question.questionLayout,

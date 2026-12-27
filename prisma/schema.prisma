@@ -207,6 +207,27 @@ model User {
   conceptReports        ConceptMediaReport[]
   questionAttempts      QuestionAttemptLog[]
   dailyRetentionQuizzes DailyRetentionQuiz[]
+  practiceSessions      UserPracticeSession[]
+}
+
+model UserPracticeSession {
+  id           String   @id @default(cuid())
+  userId       Int
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chapterId    Int
+  tier         String   // "MUST_DO" | "HIGH_YIELD" | "CORE" | "OPTIONAL"
+  subtopic     String   @default("ALL")
+  mode         String   // "PRACTICE" | "TIMED"
+  label        String
+  questionIds  Int[]    @default([])
+  currentIndex Int      @default(0)
+  answersJson  Json     @default("{}")
+  timeLeftSec  Int?
+  isCompleted  Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([userId, isCompleted, updatedAt])
 }
 
 model UserMistake {
