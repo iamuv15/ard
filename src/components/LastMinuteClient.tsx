@@ -758,7 +758,7 @@ export default function LastMinuteClient() {
           </div>
         </header>
 
-        <main className="max-w-7xl w-full mx-auto px-4 lg:px-6 py-5 flex-1 space-y-5">
+        <main className="max-w-7xl w-full mx-auto px-4 lg:px-6 pt-5 pb-24 flex-1 space-y-5">
           {/* Clean Top Single-Row Pagination Bar */}
           <div className="bg-white border border-slate-200 rounded-xl px-3 py-2 shadow-2xs flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
@@ -1022,7 +1022,11 @@ export default function LastMinuteClient() {
             </div>
           )}
 
-          <div className="flex items-center justify-between gap-3 pt-1">
+        </main>
+
+        {/* Fixed Bottom Navigation Bar */}
+        <footer className="sticky bottom-0 z-20 bg-white/95 backdrop-blur border-t border-slate-200 px-4 py-3 shadow-[0_-2px_10px_rgba(15,23,42,0.04)]">
+          <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
             <button
               disabled={session.currentIndex === 0}
               onClick={() =>
@@ -1030,7 +1034,7 @@ export default function LastMinuteClient() {
                   prev ? { ...prev, currentIndex: Math.max(0, prev.currentIndex - 1) } : prev
                 )
               }
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-bold text-slate-700 disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-bold text-slate-700 disabled:opacity-40"
             >
               <ChevronLeft className="w-4 h-4" /> Previous
             </button>
@@ -1048,20 +1052,20 @@ export default function LastMinuteClient() {
                       : prev
                   )
                 }
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-sm font-bold text-white"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-sm font-bold text-white"
               >
                 Next <ChevronRight className="w-4 h-4" />
               </button>
             ) : (
               <button
                 onClick={() => setSession(prev => (prev ? { ...prev, submitted: true } : prev))}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-sm font-bold text-white"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-sm font-bold text-white"
               >
                 Submit
               </button>
             )}
           </div>
-        </main>
+        </footer>
         {activeConceptSlug && (
           <ConceptDossierModal
             slug={activeConceptSlug}
