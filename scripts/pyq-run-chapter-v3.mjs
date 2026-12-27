@@ -76,6 +76,19 @@ function canonicalizeSubtopic(sub, chapterId) {
     if (/physical|chemical|porosit|density|ec\b|electrical\s*conductivity|ph\b|colour|color|temperature|aeration|nutrient|fertilizer/.test(l)) return 'Soil Properties & Chemistry'
     return s
   }
+  if (chapterId === 12) {
+    if (/post[\s-]*harvest|preserv|grading|pre[\s-]*cool|de[\s-]*green|storage|rip|packaging|processing/.test(l)) return 'Post-Harvest Management & Preservation'
+    if (/propagat|prun|train|planting|quincunx|orchard|tissue\s*culture|graft|budd|layer/.test(l)) return 'Propagation, Pruning & Planting Systems'
+    if (/scheme|nhb|midh|chaman|operation\s*green|institution|subsid|protected\s*cultiv|greenhouse/.test(l)) return 'Horticulture Schemes & Institutions'
+    if (/statistic|production|trade|export|ranking|state/.test(l)) return 'Horticulture Stats & Trade'
+    if (/disease|pest|patholog|mildew|damping|disorder|deficienc/.test(l)) return 'Diseases, Pests & Disorders'
+    if (/floricult|flower|ornamental|carnation|rose|mushroom/.test(l)) return 'Floriculture & Mushrooms'
+    if (/plantation|coffee|tea|coconut|spice|cardamom|aromatic|medicinal/.test(l)) return 'Plantation, Spices & Medicinal Crops'
+    if (/vegetable|olericult/.test(l)) return 'Vegetable Crops (Olericulture)'
+    if (/fruit|pomolog|mango|banana|citrus|grape|apple|strawberry|papaya|guava|variety|variet|breeding|genetic|scientific\s*name|botanical/.test(l)) return 'Fruit Crops, Varieties & Botany'
+    if (/branch|definition|fundamental|classification/.test(l)) return 'Branches & Fundamentals'
+    return s
+  }
   return s
 }
 
@@ -192,6 +205,38 @@ const EVERGREEN_RULES_BY_CHAPTER = {
       preferMustDo: false,
     },
   ],
+  12: [
+    {
+      name: 'Horticulture Schemes & Institutions',
+      re: /\b(national\s*horticulture\s*board|\bnhb\b|\bmidh\b|chaman|operation\s*greens|nabard|protected\s*cultivation|polyhouse|greenhouse\s*subsidy|national\s*horticulture\s*mission)\b/i,
+      preferMustDo: true,
+    },
+    {
+      name: 'Orchard Planting Systems & Propagation',
+      re: /\b(quincunx|hexagonal\s*system|square\s*system|triangular\s*system|contour\s*system|pruning|training\s*system|grafting|budding|air\s*layering|hardening|tissue\s*culture|micropropagation|rootstock)\b/i,
+      preferMustDo: true,
+    },
+    {
+      name: 'Post-Harvest Management & Preservation',
+      re: /\b(de[\s-]*greening|pre[\s-]*cooling|grading|climacteric|non[\s-]*climacteric|kms|potassium\s*metabisulphite|sodium\s*benzoate|blanching|canning|jam|jelly|marmalade|pectin|brix|tss|zero\s*energy\s*cool)\b/i,
+      preferMustDo: true,
+    },
+    {
+      name: 'Botanical / Scientific Names & Families',
+      re: /\b(botanical\s*name|scientific\s*name|family\s*of|chromosome\s*number|fragaria|strawberry|carnation|cardamom|queen\s*of\s*spices|king\s*of\s*fruits|origin\s*of)\b/i,
+      preferMustDo: true,
+    },
+    {
+      name: 'Major Branches & Core Fruit/Veg Facts',
+      re: /\b(pomology|olericulture|floriculture|citriculture|viticulture|arboriculture|parthenocarpy|seedlessness|polyembryony|alternate\s*bearing|spongy\s*tissue|black\s*tip|malformation|button\s*mushroom|agaricus)\b/i,
+      preferMustDo: false,
+    },
+    {
+      name: 'Major Horticulture Diseases & Pests',
+      re: /\b(powdery\s*mildew|downy\s*mildew|damping\s*off|panama\s*wilt|bunchy\s*top|citrus\s*canker|anthracnose|papaya\s*ring\s*spot|fruit\s*fly|mango\s*hopper)\b/i,
+      preferMustDo: false,
+    },
+  ],
 }
 
 const CHAPTER_SPECIFIC_PROMPT_NOTES = {
@@ -227,6 +272,16 @@ SPECIFIC CALIBRATION FOR SOIL (LARGE CHAPTER — 1,048 Qs, KEEP MUST DO SHARP ~1
   * Core physical/chemical constants: Bulk density (1.33 g/cm³), Particle density (2.65 g/cm³), porosity formula, EC SI unit (dSm⁻¹), loamy texture, vermicomposting.
 - Related proximity matches (other USDA soil orders, clay minerals 1:1 vs 2:1, CEC, soil water constants like field capacity/wilting point/pF, rocks & weathering processes, horizons, C:N ratio, fertilizers/nutrients) -> "High Yield".
 - Obscure mineralogy (Bowen's series, rare mineral hardness), complex USLE/Darcy/Stokes/gypsum-math derivations, hyper-granular regional soil trivia, or secondary angles -> "Optional".`,
+  12: `
+SPECIFIC CALIBRATION FOR HORTICULTURE:
+- High-priority staples eligible for "Must Do":
+  * Botanical / scientific names & families of major fruits, vegetables, flowers & spices (Strawberry asked 2x! Carnation, Cardamom, Mango, Banana, Citrus, Apple, Pea, etc. — proximity match applies!).
+  * Orchard planting systems (Quincunx asked 2x! square, hexagonal, contour), pruning/training, commercial propagation (grafting, budding, layering, coconut, tissue culture hardening).
+  * Post-harvest management (de-greening, grading, pre-cooling, climacteric vs non-climacteric, KMS / sodium benzoate preservatives).
+  * Schemes & bodies (NHB, MIDH, CHAMAN, Operation Greens), horticulture production stats & top states.
+  * Core terms & staples (pomology, olericulture, seedlessness in grapes, button mushroom Agaricus bisporus, major diseases like powdery mildew / damping off).
+- Related proximity matches (other fruit/vegetable varieties, physiological disorders, spacing/seed rates, plantation/spice/aromatic crops, other pests/diseases) -> "High Yield".
+- Obscure cultivar parentage minutiae, minor ornamental flower trivia, hyper-specific chemical spray ppm doses, or secondary variations -> "Optional".`,
 }
 
 function matchEvergreen(text, chapterId) {

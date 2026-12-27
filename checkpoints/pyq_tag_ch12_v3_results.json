@@ -1,0 +1,193 @@
+{
+  "generatedAt": "2026-12-27T12:47:51.577Z",
+  "chapterId": 12,
+  "chapterName": "Horticulture",
+  "model": "gemini-3.5-flash-lite",
+  "totalQuestions": 463,
+  "taggedCount": 463,
+  "counts": {
+    "MUST_DO": 149,
+    "HIGH_YIELD": 246,
+    "OPTIONAL": 68
+  },
+  "evergreenCount": 136,
+  "evergreenPromoted": 25,
+  "dedupedToHY": 12,
+  "dedupedToOP": 0,
+  "gaps": [
+    {
+      "subtopic": "Propagation, Pruning & Planting Systems",
+      "pyqHits": 5,
+      "pyqYears": [
+        2021,
+        2022,
+        2023,
+        2025
+      ],
+      "ardshalaTotal": 248,
+      "mustDo": 75,
+      "highYield": 133,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Quincunx planting system in orchards",
+        "Physiological objectives of horticultural pruning",
+        "Coconut commercial propagation method",
+        "Quincunx planting system in fruit crops"
+      ]
+    },
+    {
+      "subtopic": "Post-Harvest Management & Preservation",
+      "pyqHits": 4,
+      "pyqYears": [
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "ardshalaTotal": 65,
+      "mustDo": 27,
+      "highYield": 35,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Fruit de-greening post-harvest process",
+        "Fruit grading definition and sorting criteria",
+        "Chemical preservatives in fruit and vegetable preservation",
+        "Pre-cooling to remove field heat"
+      ]
+    },
+    {
+      "subtopic": "Horticulture Stats & Trade",
+      "pyqHits": 4,
+      "pyqYears": [
+        2021,
+        2024,
+        2025
+      ],
+      "ardshalaTotal": 13,
+      "mustDo": 5,
+      "highYield": 6,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Total annual horticulture production estimate",
+        "Top vegetable producing state share",
+        "Coffee top producing states and export destinations",
+        "Horticultural sub-sector production ranking"
+      ]
+    },
+    {
+      "subtopic": "Fruit Crops, Varieties & Botany",
+      "pyqHits": 4,
+      "pyqYears": [
+        2022,
+        2023,
+        2024
+      ],
+      "ardshalaTotal": 73,
+      "mustDo": 21,
+      "highYield": 41,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Genetic basis of seedlessness in grapes",
+        "Scientific name of strawberry",
+        "Ponkan mandarin alternative regional name",
+        "Strawberry botanical name"
+      ]
+    },
+    {
+      "subtopic": "Plantation, Spices & Medicinal Crops",
+      "pyqHits": 3,
+      "pyqYears": [
+        2022,
+        2025
+      ],
+      "ardshalaTotal": 15,
+      "mustDo": 2,
+      "highYield": 9,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Agro-climatic zones for coconut cultivation",
+        "Cardamom popular title and botanical family",
+        "Perfume industry aromatic crops"
+      ]
+    },
+    {
+      "subtopic": "Horticulture Schemes & Institutions",
+      "pyqHits": 3,
+      "pyqYears": [
+        2021,
+        2024,
+        2025
+      ],
+      "ardshalaTotal": 10,
+      "mustDo": 7,
+      "highYield": 2,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Role and mandate of National Horticulture Board",
+        "National Horticulture Board greenhouse subsidy mandate",
+        "Operation Greens price stabilization objective"
+      ]
+    },
+    {
+      "subtopic": "Diseases, Pests & Disorders",
+      "pyqHits": 3,
+      "pyqYears": [
+        2022
+      ],
+      "ardshalaTotal": 14,
+      "mustDo": 4,
+      "highYield": 9,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Powdery mildew fungal symptoms",
+        "Damping off symptom in papaya",
+        "Grape defoliating pest identification"
+      ]
+    },
+    {
+      "subtopic": "Floriculture & Mushrooms",
+      "pyqHits": 3,
+      "pyqYears": [
+        2022,
+        2023
+      ],
+      "ardshalaTotal": 7,
+      "mustDo": 3,
+      "highYield": 3,
+      "status": "UNDER-COVERED",
+      "sampleConcepts": [
+        "Carnation scientific botanical name",
+        "Peak demand day for cut roses",
+        "Dominant cultivated mushroom species in India"
+      ]
+    },
+    {
+      "subtopic": "Branches & Fundamentals",
+      "pyqHits": 1,
+      "pyqYears": [
+        2021
+      ],
+      "ardshalaTotal": 18,
+      "mustDo": 5,
+      "highYield": 8,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Definition of pomology science"
+      ]
+    },
+    {
+      "subtopic": "Digital Horticulture Initiatives",
+      "pyqHits": 1,
+      "pyqYears": [
+        2021
+      ],
+      "ardshalaTotal": 0,
+      "mustDo": 0,
+      "highYield": 0,
+      "status": "MISSING",
+      "sampleConcepts": [
+        "CHAMAN portal geoinformatics role under MIDH"
+      ]
+    }
+  ]
+}
