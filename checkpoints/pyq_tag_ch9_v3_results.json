@@ -1,0 +1,101 @@
+{
+  "generatedAt": "2026-12-27T12:51:28.900Z",
+  "chapterId": 9,
+  "chapterName": "Agroforestry",
+  "model": "gemini-3.5-flash-lite",
+  "totalQuestions": 170,
+  "taggedCount": 170,
+  "counts": {
+    "MUST_DO": 54,
+    "HIGH_YIELD": 82,
+    "OPTIONAL": 34
+  },
+  "evergreenCount": 40,
+  "evergreenPromoted": 1,
+  "dedupedToHY": 3,
+  "dedupedToOP": 0,
+  "gaps": [
+    {
+      "subtopic": "Agroforestry Systems",
+      "pyqHits": 5,
+      "pyqYears": [
+        2021,
+        2022,
+        2024
+      ],
+      "ardshalaTotal": 70,
+      "mustDo": 26,
+      "highYield": 32,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Homestead forestry integration concept",
+        "Woody hedgerows system features",
+        "Community forestry classification",
+        "Teak scientific name identification"
+      ]
+    },
+    {
+      "subtopic": "Forest Policy, Acts & ISFR",
+      "pyqHits": 4,
+      "pyqYears": [
+        2021,
+        2024,
+        2025
+      ],
+      "ardshalaTotal": 45,
+      "mustDo": 15,
+      "highYield": 24,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "National Forest Policy 1988 enactment and focus",
+        "Forest Conservation Act 1980 governing non-forest diversion",
+        "Alley cropping system layout and definition",
+        "National Forest Policy goal for total forest and tree cover"
+      ]
+    },
+    {
+      "subtopic": "Silviculture & Forest Management",
+      "pyqHits": 2,
+      "pyqYears": [
+        2023,
+        2024
+      ],
+      "ardshalaTotal": 15,
+      "mustDo": 4,
+      "highYield": 8,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Characteristics of seed propagation in forestry",
+        "High-forest tree species characteristics"
+      ]
+    },
+    {
+      "subtopic": "Forestry Species & Taxonomy",
+      "pyqHits": 1,
+      "pyqYears": [
+        2023
+      ],
+      "ardshalaTotal": 37,
+      "mustDo": 9,
+      "highYield": 17,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Botanical family of Acacia catechu"
+      ]
+    },
+    {
+      "subtopic": "Forestry Systems & Classification",
+      "pyqHits": 1,
+      "pyqYears": [
+        2022
+      ],
+      "ardshalaTotal": 3,
+      "mustDo": 0,
+      "highYield": 1,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Commercial vs subsistence forestry classification"
+      ]
+    }
+  ]
+}

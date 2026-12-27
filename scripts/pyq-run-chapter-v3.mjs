@@ -89,6 +89,64 @@ function canonicalizeSubtopic(sub, chapterId) {
     if (/branch|definition|fundamental|classification/.test(l)) return 'Branches & Fundamentals'
     return s
   }
+  if (chapterId === 8) {
+    if (/ict|portal|digital|app|kisan\s*call|mobile|e[\s-]*nam|extension\s*tech/.test(l)) return 'ICT & Digital Extension'
+    if (/teaching|method|demonstration|adoption|diffusion|communication|visual/.test(l)) return 'Extension Teaching & Adoption'
+    if (/kvk|acabc|clinic|atam|atma|program|reform|t&v|training|panchayat|rural\s*institution/.test(l)) return 'Extension Programs & Institutions'
+    return s
+  }
+  if (chapterId === 9) {
+    if (/policy|legislat|act|conserv|compensatory|fsl|isfr|state\s*of\s*forest/.test(l)) return 'Forest Policy, Acts & ISFR'
+    if (/silvicult|nursery|propagat|pruning|regeneration|coppice|taungya/.test(l)) return 'Silviculture & Forest Management'
+    if (/agroforest|agri[\s-]*silv|silvi[\s-]*past|alley|windbreak|shelterbelt|social\s*forest/.test(l)) return 'Agroforestry Systems'
+    if (/tree|species|taxonomy|timber|wood/.test(l)) return 'Forestry Species & Taxonomy'
+    return s
+  }
+  if (chapterId === 13) {
+    if (/micro|drip|sprinkler|fertigat/.test(l)) return 'Micro Irrigation (Drip & Sprinkler)'
+    if (/project|major|medium|minor|cca|command|pmksy/.test(l)) return 'Irrigation Projects & Schemes'
+    if (/quality|salin|sar|rsc|ec\b/.test(l)) return 'Irrigation Water Quality'
+    if (/surface|furrow|basin|border|flood|check|sub[\s-]*surface/.test(l)) return 'Irrigation Methods'
+    if (/efficiency|metric|duty|delta|base\s*period|schedul|drainage/.test(l)) return 'Water Use Efficiency & Drainage'
+    return s
+  }
+  if (chapterId === 18) {
+    if (/scheme|pmmsy|blue\s*revolution|policy|nfdb/.test(l)) return 'Fisheries Schemes & Policy'
+    if (/water\s*quality|dissolved\s*oxygen|ph|ammonia|alkalin|pond/.test(l)) return 'Aquaculture Water Quality'
+    if (/aquaculture|culture|composite|biofloc|ras|cage|pen|shrimp|carp/.test(l)) return 'Aquaculture Systems & Practices'
+    if (/weed|disease|health|feed/.test(l)) return 'Fish Health, Feed & Weed Mgmt'
+    if (/marine|inland|brackish|classif|species|carp|catfish/.test(l)) return 'Fish Species & Classification'
+    return s
+  }
+  if (chapterId === 21) {
+    if (/climate|greenhouse|ghg|convention|unfccc|paris|cop|net[\s-]*zero|napcc|policy/.test(l)) return 'Climate Change, GHGs & Policy'
+    if (/ecosystem|biodivers|food\s*chain|trophic|biome|wetland|ramsar/.test(l)) return 'Ecosystems & Biodiversity'
+    return s
+  }
+  if (chapterId === 19) {
+    if (/biofertil|rhizob|azotobacter|azospirill|psb|mycorrhiz|azolla|bga/.test(l)) return 'Biofertilizers'
+    if (/nitrogen|urea|dap|mop|ssp|water[\s-]*soluble|chemical|npk|nano/.test(l)) return 'Chemical & Nano Fertilizers'
+    if (/organic|manure|fym|compost|green\s*manure/.test(l)) return 'Organic Manures'
+    return s
+  }
+  if (chapterId === 15) {
+    if (/certif|class|breeder|foundation|nucleus|tag|color|colour/.test(l)) return 'Seed Classes & Certification'
+    if (/storage|gene\s*bank|cryo|viable|dormancy|germination|purity|test/.test(l)) return 'Seed Testing, Storage & Dormancy'
+    if (/replacement|srr|processing|machinery|act/.test(l)) return 'SRR, Processing & Seed Act'
+    return s
+  }
+  if (chapterId === 14) {
+    if (/deficienc|symptom|toxicity|hidden\s*hunger|indicator/.test(l)) return 'Deficiency Symptoms & Disorders'
+    if (/essential|macro|micro|function|role|mobility|arnon/.test(l)) return 'Essential Nutrients & Functions'
+    return s
+  }
+  if (chapterId === 20 || chapterId === 7) {
+    if (/storage|silo|pusa\s*bin|bukhari|kothi|post[\s-]*harvest/.test(l)) return 'Grain Storage Structures'
+    if (/tractor|engine|power|pto|transmission|hp|energy|efficiency/.test(l)) return 'Farm Power, Tractor & Energy'
+    if (/tillage|plough|harrow|cultivat|rotavator|sowing|drill|planter|harvester|thresher|combine|sprayer|duster/.test(l)) return 'Implements & Machinery'
+    if (/econom|cost|depreciat|field\s*capacity/.test(l)) return 'Farm Machinery Economics'
+    return s
+  }
   return s
 }
 
@@ -236,6 +294,43 @@ const EVERGREEN_RULES_BY_CHAPTER = {
       re: /\b(powdery\s*mildew|downy\s*mildew|damping\s*off|panama\s*wilt|bunchy\s*top|citrus\s*canker|anthracnose|papaya\s*ring\s*spot|fruit\s*fly|mango\s*hopper)\b/i,
       preferMustDo: false,
     },
+  ],
+  8: [
+    { name: 'Flagship Extension Programs & ICT', re: /\b(kvk|krishi\s*vigyan|acabc|agri[\s-]*clinic|atma|kisan\s*call|e[\s-]*nam|ict|m[\s-]*kisan|lab\s*to\s*land|t\s*&\s*v|training\s*and\s*visit|panchayati\s*raj|nabard)\b/i, preferMustDo: true },
+    { name: 'Adoption, Diffusion & Teaching Methods', re: /\b(result\s*demonstration|method\s*demonstration|diffusion|adopter|innovator|early\s*adopter|laggard|individual\s*contact|group\s*contact|mass\s*contact)\b/i, preferMustDo: true },
+  ],
+  9: [
+    { name: 'Forest Policy, ISFR & Acts', re: /\b(national\s*forest\s*policy|33%|isfr|state\s*of\s*forest|forest\s*conservation\s*act|indian\s*forest\s*act|campa|social\s*forestry)\b/i, preferMustDo: true },
+    { name: 'Agroforestry Systems & Silviculture', re: /\b(agri[\s-]*silviculture|silvi[\s-]*pastoral|agri[\s-]*horti|taungya|alley\s*cropping|windbreak|shelterbelt|coppice|pollarding|silviculture)\b/i, preferMustDo: true },
+  ],
+  13: [
+    { name: 'Micro Irrigation & PMKSY', re: /\b(drip\s*irrigation|sprinkler|micro\s*irrigation|pmksy|per\s*drop\s*more\s*crop|fertigation|water\s*use\s*efficiency|major\s*irrigation|medium\s*irrigation|minor\s*irrigation|cca|culturable\s*command)\b/i, preferMustDo: true },
+    { name: 'Irrigation Metrics & Water Quality', re: /\b(duty|delta|base\s*period|sar\b|rsc\b|border\s*strip|furrow|check\s*basin|sub[\s-]*surface)\b/i, preferMustDo: false },
+  ],
+  18: [
+    { name: 'PMMSY & Fisheries Schemes', re: /\b(pmmsy|matsya\s*sampada|blue\s*revolution|nfdb|nabard|fidf|kcc.*fish)\b/i, preferMustDo: true },
+    { name: 'Composite Fish Culture & Core Species', re: /\b(composite\s*fish|indian\s*major\s*carp|\bimc\b|catla|rohu|mrigal|biofloc|ras\b|dissolved\s*oxygen|brackish|inland|marine|aquaculture|exotic\s*carp)\b/i, preferMustDo: true },
+  ],
+  21: [
+    { name: 'Climate Conventions & GHGs', re: /\b(unfccc|paris\s*agreement|kyoto|cop\s*\d+|ghg|greenhouse\s*gas|methane|nitrous\s*oxide|napcc|net[\s-]*zero|ramsar|wetland|biodiversity|ecosystem)\b/i, preferMustDo: true },
+  ],
+  19: [
+    { name: 'Fertilizer Nutrient Content & Biofertilizers', re: /\b(urea|46%|dap|18[\s-]*46|mop|ssp|potash|nano\s*urea|neem\s*coated|rhizobium|azotobacter|azospirillum|psb|azolla|bga|blue\s*green\s*algae|mycorrhiza|biofertilizer)\b/i, preferMustDo: true },
+  ],
+  15: [
+    { name: 'Seed Classes, Tags & Certification', re: /\b(nucleus\s*seed|breeder\s*seed|foundation\s*seed|certified\s*seed|truthfully\s*labelled|tag\s*colour|tag\s*color|golden\s*yellow|white\s*tag|azure\s*blue|seed\s*replacement|srr|isolation\s*distance|germination|seed\s*act)\b/i, preferMustDo: true },
+  ],
+  14: [
+    { name: 'Essential Nutrients & Deficiency Symptoms', re: /\b(arnon|essential\s*nutrient|17\s*essential|macro[\s-]*nutrient|micro[\s-]*nutrient|nitrogen|phosphorus|potassium|zinc|iron|boron|molybdenum|chlorosis|necrosis|khaira|whiptail|little\s*leaf|hidden\s*hunger|deficiency)\b/i, preferMustDo: true },
+  ],
+  20: [
+    { name: 'Core Implements & Tractor Basics', re: /\b(mould\s*board|mb\s*plough|disc\s*plough|subsoiler|rotavator|seed\s*drill|zero\s*till|combine\s*harvester|thresher|knapsack\s*sprayer|power\s*tiller|pto|field\s*capacity|custom\s*hiring|smam)\b/i, preferMustDo: true },
+  ],
+  7: [
+    { name: 'Storage Structures & Farm Power', re: /\b(pusa\s*bin|bukhari|kothi|silo|cap\s*storage|fci|warehouse|grain\s*storage|four[\s-]*stroke|two[\s-]*stroke|diesel\s*engine|horsepower|brake\s*horse|drawbar|pto|efficiency)\b/i, preferMustDo: true },
+  ],
+  22: [
+    { name: 'Flagship Rural & Agri Schemes', re: /\b(day[\s-]*nrlm|nrlm|jal\s*jeevan|swachh\s*bharat|e[\s-]*nam|pm[\s-]*kisan|mgnrega|pmay|nabard|pmgsy|ddu[\s-]*gky|tribal|shg|fpo|msp|pmfby|priority\s*sector)\b/i, preferMustDo: true },
   ],
 }
 

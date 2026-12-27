@@ -1,0 +1,65 @@
+{
+  "generatedAt": "2026-12-27T12:53:00.115Z",
+  "chapterId": 15,
+  "chapterName": "Seed",
+  "model": "gemini-3.5-flash-lite",
+  "totalQuestions": 49,
+  "taggedCount": 49,
+  "counts": {
+    "MUST_DO": 12,
+    "HIGH_YIELD": 25,
+    "OPTIONAL": 12
+  },
+  "evergreenCount": 18,
+  "evergreenPromoted": 2,
+  "dedupedToHY": 2,
+  "dedupedToOP": 0,
+  "gaps": [
+    {
+      "subtopic": "SRR, Processing & Seed Act",
+      "pyqHits": 2,
+      "pyqYears": [
+        2022,
+        2025
+      ],
+      "ardshalaTotal": 8,
+      "mustDo": 2,
+      "highYield": 2,
+      "status": "UNDER-COVERED",
+      "sampleConcepts": [
+        "Definition of Seed Replacement Rate (SRR)",
+        "Seed cleaning and grading equipment"
+      ]
+    },
+    {
+      "subtopic": "Seed Classes & Certification",
+      "pyqHits": 2,
+      "pyqYears": [
+        2023,
+        2024
+      ],
+      "ardshalaTotal": 23,
+      "mustDo": 8,
+      "highYield": 14,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Tag color for certified seeds",
+        "Progeny of breeder seed classification"
+      ]
+    },
+    {
+      "subtopic": "Seed Testing, Storage & Dormancy",
+      "pyqHits": 1,
+      "pyqYears": [
+        2025
+      ],
+      "ardshalaTotal": 8,
+      "mustDo": 2,
+      "highYield": 5,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "National Seed Vault location Changla Ladakh"
+      ]
+    }
+  ]
+}

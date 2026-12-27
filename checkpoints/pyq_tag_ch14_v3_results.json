@@ -1,0 +1,49 @@
+{
+  "generatedAt": "2026-12-27T12:53:44.961Z",
+  "chapterId": 14,
+  "chapterName": "Plant Nutrition",
+  "model": "gemini-3.5-flash-lite",
+  "totalQuestions": 40,
+  "taggedCount": 40,
+  "counts": {
+    "MUST_DO": 18,
+    "HIGH_YIELD": 19,
+    "OPTIONAL": 3
+  },
+  "evergreenCount": 28,
+  "evergreenPromoted": 7,
+  "dedupedToHY": 0,
+  "dedupedToOP": 0,
+  "gaps": [
+    {
+      "subtopic": "Essential Nutrients & Functions",
+      "pyqHits": 2,
+      "pyqYears": [
+        2024,
+        2025
+      ],
+      "ardshalaTotal": 23,
+      "mustDo": 9,
+      "highYield": 11,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Classification of macronutrients vs micronutrients",
+        "Physiological functions of calcium in plants"
+      ]
+    },
+    {
+      "subtopic": "Deficiency Symptoms & Disorders",
+      "pyqHits": 1,
+      "pyqYears": [
+        2022
+      ],
+      "ardshalaTotal": 17,
+      "mustDo": 9,
+      "highYield": 8,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Phosphorus deficiency leaf symptoms"
+      ]
+    }
+  ]
+}

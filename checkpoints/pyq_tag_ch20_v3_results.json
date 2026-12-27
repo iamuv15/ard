@@ -1,0 +1,93 @@
+{
+  "generatedAt": "2026-12-27T12:52:47.522Z",
+  "chapterId": 20,
+  "chapterName": "Farm Mechanization",
+  "model": "gemini-3.5-flash-lite",
+  "totalQuestions": 60,
+  "taggedCount": 60,
+  "counts": {
+    "MUST_DO": 26,
+    "HIGH_YIELD": 23,
+    "OPTIONAL": 11
+  },
+  "evergreenCount": 17,
+  "evergreenPromoted": 6,
+  "dedupedToHY": 1,
+  "dedupedToOP": 0,
+  "gaps": [
+    {
+      "subtopic": "Farm Machinery Economics",
+      "pyqHits": 2,
+      "pyqYears": [
+        2022,
+        2023
+      ],
+      "ardshalaTotal": 7,
+      "mustDo": 3,
+      "highYield": 2,
+      "status": "UNDER-COVERED",
+      "sampleConcepts": [
+        "Classification of tractor operational costs",
+        "Fixed vs variable machinery costs"
+      ]
+    },
+    {
+      "subtopic": "Implements & Machinery",
+      "pyqHits": 2,
+      "pyqYears": [
+        2023,
+        2025
+      ],
+      "ardshalaTotal": 37,
+      "mustDo": 16,
+      "highYield": 18,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Functions of seed-cum-fertilizer drill",
+        "Puddler implement for wet tillage"
+      ]
+    },
+    {
+      "subtopic": "Plant Protection Equipment",
+      "pyqHits": 1,
+      "pyqYears": [
+        2025
+      ],
+      "ardshalaTotal": 2,
+      "mustDo": 2,
+      "highYield": 0,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Knapsack sprayer usage in field crops"
+      ]
+    },
+    {
+      "subtopic": "Farm Power, Tractor & Energy",
+      "pyqHits": 1,
+      "pyqYears": [
+        2024
+      ],
+      "ardshalaTotal": 7,
+      "mustDo": 1,
+      "highYield": 2,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Tractor PTO shaft function and term"
+      ]
+    },
+    {
+      "subtopic": "Farm Implements & Tools",
+      "pyqHits": 1,
+      "pyqYears": [
+        2021
+      ],
+      "ardshalaTotal": 7,
+      "mustDo": 4,
+      "highYield": 1,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Wheel hoe primary function in manual weeding"
+      ]
+    }
+  ]
+}

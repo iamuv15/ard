@@ -1,0 +1,63 @@
+{
+  "generatedAt": "2026-12-27T12:53:30.013Z",
+  "chapterId": 7,
+  "chapterName": "Agriculture Engineering",
+  "model": "gemini-3.5-flash-lite",
+  "totalQuestions": 104,
+  "taggedCount": 104,
+  "counts": {
+    "MUST_DO": 31,
+    "HIGH_YIELD": 46,
+    "OPTIONAL": 27
+  },
+  "evergreenCount": 13,
+  "evergreenPromoted": 1,
+  "dedupedToHY": 0,
+  "dedupedToOP": 0,
+  "gaps": [
+    {
+      "subtopic": "Grain Storage Structures",
+      "pyqHits": 2,
+      "pyqYears": [
+        2021,
+        2024
+      ],
+      "ardshalaTotal": 13,
+      "mustDo": 4,
+      "highYield": 6,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Silo airtight storage definition",
+        "Classification of metal grain storage structures"
+      ]
+    },
+    {
+      "subtopic": "Farm Power, Tractor & Energy",
+      "pyqHits": 1,
+      "pyqYears": [
+        2024
+      ],
+      "ardshalaTotal": 44,
+      "mustDo": 11,
+      "highYield": 17,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Electric motor energy consumption calculation"
+      ]
+    },
+    {
+      "subtopic": "Agricultural Electrical Equipment",
+      "pyqHits": 1,
+      "pyqYears": [
+        2023
+      ],
+      "ardshalaTotal": 1,
+      "mustDo": 1,
+      "highYield": 0,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Transformer voltage alteration without frequency change"
+      ]
+    }
+  ]
+}

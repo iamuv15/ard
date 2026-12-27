@@ -1,0 +1,54 @@
+{
+  "generatedAt": "2026-12-27T12:52:34.369Z",
+  "chapterId": 21,
+  "chapterName": "Ecology",
+  "model": "gemini-3.5-flash-lite",
+  "totalQuestions": 18,
+  "taggedCount": 18,
+  "counts": {
+    "MUST_DO": 7,
+    "HIGH_YIELD": 7,
+    "OPTIONAL": 4
+  },
+  "evergreenCount": 6,
+  "evergreenPromoted": 0,
+  "dedupedToHY": 0,
+  "dedupedToOP": 0,
+  "gaps": [
+    {
+      "subtopic": "Climate Change, GHGs & Policy",
+      "pyqHits": 8,
+      "pyqYears": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "ardshalaTotal": 15,
+      "mustDo": 7,
+      "highYield": 6,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Founding international bodies of IPCC",
+        "Origin of carbon credit mechanisms",
+        "Missions comprising the National Action Plan on Climate Change",
+        "Net zero carbon emissions target year"
+      ]
+    },
+    {
+      "subtopic": "Ecosystems & Biodiversity",
+      "pyqHits": 1,
+      "pyqYears": [
+        2024
+      ],
+      "ardshalaTotal": 2,
+      "mustDo": 0,
+      "highYield": 0,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Crop fields as artificial/anthropogenic ecosystems"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,230 @@
+{
+  "generatedAt": "2026-12-27T12:50:13.826Z",
+  "chapterId": 8,
+  "chapterName": "Agriculture Extension",
+  "model": "gemini-3.5-flash-lite",
+  "totalQuestions": 106,
+  "taggedCount": 106,
+  "counts": {
+    "MUST_DO": 41,
+    "HIGH_YIELD": 53,
+    "OPTIONAL": 12
+  },
+  "evergreenCount": 48,
+  "evergreenPromoted": 9,
+  "dedupedToHY": 6,
+  "dedupedToOP": 1,
+  "gaps": [
+    {
+      "subtopic": "ICT & Digital Extension",
+      "pyqHits": 8,
+      "pyqYears": [
+        2021,
+        2022,
+        2024,
+        2025
+      ],
+      "ardshalaTotal": 10,
+      "mustDo": 4,
+      "highYield": 5,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Unified digital portal for agricultural schemes",
+        "Kisan Suvidha mobile app services",
+        "e-Krishi Samvad portal objective",
+        "Digital portal for farmer queries and extension"
+      ]
+    },
+    {
+      "subtopic": "Extension Programs & Institutions",
+      "pyqHits": 8,
+      "pyqYears": [
+        2022,
+        2024,
+        2025
+      ],
+      "ardshalaTotal": 22,
+      "mustDo": 11,
+      "highYield": 10,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Agri-Clinics service coverage domain",
+        "ACABC scheme objectives and target eligibility",
+        "Primary objective of ATMA",
+        "Number of operational KVKs in India"
+      ]
+    },
+    {
+      "subtopic": "Extension Teaching & Adoption",
+      "pyqHits": 3,
+      "pyqYears": [
+        2021,
+        2023,
+        2024
+      ],
+      "ardshalaTotal": 53,
+      "mustDo": 17,
+      "highYield": 29,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Method demonstration definition and application",
+        "Step-by-step method demonstration in extension",
+        "Result demonstration extension method definition"
+      ]
+    },
+    {
+      "subtopic": "DAY-NRLM & SHG Financing",
+      "pyqHits": 1,
+      "pyqYears": [
+        2025
+      ],
+      "ardshalaTotal": 0,
+      "mustDo": 0,
+      "highYield": 0,
+      "status": "MISSING",
+      "sampleConcepts": [
+        "DAY-NRLM Revolving Fund financial norms"
+      ]
+    },
+    {
+      "subtopic": "DAY-NRLM & SHG Norms",
+      "pyqHits": 1,
+      "pyqYears": [
+        2025
+      ],
+      "ardshalaTotal": 0,
+      "mustDo": 0,
+      "highYield": 0,
+      "status": "MISSING",
+      "sampleConcepts": [
+        "DAY-NRLM SHG norms and interest subvention"
+      ]
+    },
+    {
+      "subtopic": "MGNREGA Scheme Provisions",
+      "pyqHits": 1,
+      "pyqYears": [
+        2025
+      ],
+      "ardshalaTotal": 0,
+      "mustDo": 0,
+      "highYield": 0,
+      "status": "MISSING",
+      "sampleConcepts": [
+        "MGNREGA Job Card validity duration"
+      ]
+    },
+    {
+      "subtopic": "Swachh Bharat Mission Gramin",
+      "pyqHits": 1,
+      "pyqYears": [
+        2025
+      ],
+      "ardshalaTotal": 0,
+      "mustDo": 0,
+      "highYield": 0,
+      "status": "MISSING",
+      "sampleConcepts": [
+        "ODF Plus Solid Waste Management parent scheme"
+      ]
+    },
+    {
+      "subtopic": "Krishi Vigyan Kendra & Extension History",
+      "pyqHits": 1,
+      "pyqYears": [
+        2023
+      ],
+      "ardshalaTotal": 9,
+      "mustDo": 5,
+      "highYield": 4,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Committee recommending establishment of KVKs"
+      ]
+    },
+    {
+      "subtopic": "Agricultural Extension Concepts",
+      "pyqHits": 1,
+      "pyqYears": [
+        2024
+      ],
+      "ardshalaTotal": 11,
+      "mustDo": 4,
+      "highYield": 4,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Principal agent of agricultural extension"
+      ]
+    },
+    {
+      "subtopic": "Government Schemes",
+      "pyqHits": 1,
+      "pyqYears": [
+        2022
+      ],
+      "ardshalaTotal": 0,
+      "mustDo": 0,
+      "highYield": 0,
+      "status": "MISSING",
+      "sampleConcepts": [
+        "MGNREGA drought area additional workdays"
+      ]
+    },
+    {
+      "subtopic": "Agricultural Days & Important Figures",
+      "pyqHits": 1,
+      "pyqYears": [
+        2022
+      ],
+      "ardshalaTotal": 1,
+      "mustDo": 0,
+      "highYield": 1,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Agriculture Education Day commemorative personality"
+      ]
+    },
+    {
+      "subtopic": "Farmer Producer Organizations & FPCs",
+      "pyqHits": 1,
+      "pyqYears": [
+        2021
+      ],
+      "ardshalaTotal": 0,
+      "mustDo": 0,
+      "highYield": 0,
+      "status": "MISSING",
+      "sampleConcepts": [
+        "Leading state by total registered Farmer Producer Companies"
+      ]
+    },
+    {
+      "subtopic": "Rural Development Schemes",
+      "pyqHits": 1,
+      "pyqYears": [
+        2021
+      ],
+      "ardshalaTotal": 0,
+      "mustDo": 0,
+      "highYield": 0,
+      "status": "MISSING",
+      "sampleConcepts": [
+        "Restructuring of SGSY into DAY-NRLM"
+      ]
+    },
+    {
+      "subtopic": "Rural Employment Schemes",
+      "pyqHits": 1,
+      "pyqYears": [
+        2021
+      ],
+      "ardshalaTotal": 0,
+      "mustDo": 0,
+      "highYield": 0,
+      "status": "MISSING",
+      "sampleConcepts": [
+        "MGNREGA wage employment and asset creation scope"
+      ]
+    }
+  ]
+}

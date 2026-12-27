@@ -1,0 +1,328 @@
+{
+  "generatedAt": "2026-12-27T12:50:52.622Z",
+  "chapterId": 22,
+  "chapterName": "Mixed Bank",
+  "model": "gemini-3.5-flash-lite",
+  "totalQuestions": 202,
+  "taggedCount": 202,
+  "counts": {
+    "MUST_DO": 85,
+    "HIGH_YIELD": 86,
+    "OPTIONAL": 31
+  },
+  "evergreenCount": 10,
+  "evergreenPromoted": 0,
+  "dedupedToHY": 2,
+  "dedupedToOP": 0,
+  "gaps": [
+    {
+      "subtopic": "Tribal Welfare Schemes",
+      "pyqHits": 2,
+      "pyqYears": [
+        2024
+      ],
+      "ardshalaTotal": 2,
+      "mustDo": 1,
+      "highYield": 1,
+      "status": "CRITICAL GAP",
+      "sampleConcepts": [
+        "PVTG development mission timeline and coverage",
+        "Livelihood initiatives under tribal development schemes"
+      ]
+    },
+    {
+      "subtopic": "DAY-NRLM Scheme",
+      "pyqHits": 1,
+      "pyqYears": [
+        2023
+      ],
+      "ardshalaTotal": 2,
+      "mustDo": 2,
+      "highYield": 0,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "DAY-NRLM interest subvention loan limit"
+      ]
+    },
+    {
+      "subtopic": "Jal Jeevan Mission",
+      "pyqHits": 1,
+      "pyqYears": [
+        2023
+      ],
+      "ardshalaTotal": 0,
+      "mustDo": 0,
+      "highYield": 0,
+      "status": "MISSING",
+      "sampleConcepts": [
+        "Jal Jeevan Mission per capita water target"
+      ]
+    },
+    {
+      "subtopic": "e-NAM Portal",
+      "pyqHits": 1,
+      "pyqYears": [
+        2023
+      ],
+      "ardshalaTotal": 0,
+      "mustDo": 0,
+      "highYield": 0,
+      "status": "MISSING",
+      "sampleConcepts": [
+        "Electronic trading portal for APMC mandis"
+      ]
+    },
+    {
+      "subtopic": "Swachh Bharat Mission Gramin",
+      "pyqHits": 1,
+      "pyqYears": [
+        2023
+      ],
+      "ardshalaTotal": 0,
+      "mustDo": 0,
+      "highYield": 0,
+      "status": "MISSING",
+      "sampleConcepts": [
+        "SBM-G Phase II implementation period"
+      ]
+    },
+    {
+      "subtopic": "Agricultural Credit Targets",
+      "pyqHits": 1,
+      "pyqYears": [
+        2023
+      ],
+      "ardshalaTotal": 1,
+      "mustDo": 1,
+      "highYield": 0,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Union Budget credit target for agriculture"
+      ]
+    },
+    {
+      "subtopic": "PM Garib Kalyan Anna Yojana",
+      "pyqHits": 1,
+      "pyqYears": [
+        2023
+      ],
+      "ardshalaTotal": 0,
+      "mustDo": 0,
+      "highYield": 0,
+      "status": "MISSING",
+      "sampleConcepts": [
+        "Free food grain distribution scheme"
+      ]
+    },
+    {
+      "subtopic": "Rural Housing Schemes",
+      "pyqHits": 1,
+      "pyqYears": [
+        2024
+      ],
+      "ardshalaTotal": 0,
+      "mustDo": 0,
+      "highYield": 0,
+      "status": "MISSING",
+      "sampleConcepts": [
+        "PMAY-G target beneficiary definition"
+      ]
+    },
+    {
+      "subtopic": "Rural Employment Schemes",
+      "pyqHits": 1,
+      "pyqYears": [
+        2024
+      ],
+      "ardshalaTotal": 2,
+      "mustDo": 1,
+      "highYield": 1,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "MGNREGA skill training workday mandate"
+      ]
+    },
+    {
+      "subtopic": "NABARD Managed Funds",
+      "pyqHits": 1,
+      "pyqYears": [
+        2024
+      ],
+      "ardshalaTotal": 0,
+      "mustDo": 0,
+      "highYield": 0,
+      "status": "MISSING",
+      "sampleConcepts": [
+        "NABARD managed dedicated development funds"
+      ]
+    },
+    {
+      "subtopic": "Rural Credit & Cooperatives",
+      "pyqHits": 1,
+      "pyqYears": [
+        2023
+      ],
+      "ardshalaTotal": 1,
+      "mustDo": 1,
+      "highYield": 0,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "PACS full form and institutional role"
+      ]
+    },
+    {
+      "subtopic": "Panchayati Raj & Rural Governance",
+      "pyqHits": 1,
+      "pyqYears": [
+        2024
+      ],
+      "ardshalaTotal": 2,
+      "mustDo": 2,
+      "highYield": 0,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Tenure of Panchayati Raj Institutions"
+      ]
+    },
+    {
+      "subtopic": "Rural Development Schemes",
+      "pyqHits": 1,
+      "pyqYears": [
+        2024
+      ],
+      "ardshalaTotal": 3,
+      "mustDo": 2,
+      "highYield": 1,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "SAGY vision and adarsh gram goals"
+      ]
+    },
+    {
+      "subtopic": "Agricultural Finance & Cooperatives",
+      "pyqHits": 1,
+      "pyqYears": [
+        2024
+      ],
+      "ardshalaTotal": 0,
+      "mustDo": 0,
+      "highYield": 0,
+      "status": "MISSING",
+      "sampleConcepts": [
+        "Cooperative Development Fund utilization scope"
+      ]
+    },
+    {
+      "subtopic": "NABARD & Rural Credit Institutions",
+      "pyqHits": 1,
+      "pyqYears": [
+        2024
+      ],
+      "ardshalaTotal": 2,
+      "mustDo": 2,
+      "highYield": 0,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Origin of NABARD Cooperative Development Fund"
+      ]
+    },
+    {
+      "subtopic": "Social Welfare Schemes",
+      "pyqHits": 1,
+      "pyqYears": [
+        2024
+      ],
+      "ardshalaTotal": 4,
+      "mustDo": 3,
+      "highYield": 1,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Overarching objectives of social development schemes"
+      ]
+    },
+    {
+      "subtopic": "Demographics & Census Data",
+      "pyqHits": 1,
+      "pyqYears": [
+        2022
+      ],
+      "ardshalaTotal": 7,
+      "mustDo": 5,
+      "highYield": 2,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Census 2011 rural population share"
+      ]
+    },
+    {
+      "subtopic": "Agricultural Economics & Macro Data",
+      "pyqHits": 1,
+      "pyqYears": [
+        2022
+      ],
+      "ardshalaTotal": 1,
+      "mustDo": 1,
+      "highYield": 0,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Agricultural sector GVA share"
+      ]
+    },
+    {
+      "subtopic": "DAY-NRLM & SHG Credit Schemes",
+      "pyqHits": 1,
+      "pyqYears": [
+        2021
+      ],
+      "ardshalaTotal": 0,
+      "mustDo": 0,
+      "highYield": 0,
+      "status": "MISSING",
+      "sampleConcepts": [
+        "DAY-NRLM SHG interest subvention limits and caps"
+      ]
+    },
+    {
+      "subtopic": "Handloom Census & Rural Demographics",
+      "pyqHits": 1,
+      "pyqYears": [
+        2021
+      ],
+      "ardshalaTotal": 0,
+      "mustDo": 0,
+      "highYield": 0,
+      "status": "MISSING",
+      "sampleConcepts": [
+        "Rural proportion of weaver households in Handloom Census"
+      ]
+    },
+    {
+      "subtopic": "PMMY & MUDRA Loan Categories",
+      "pyqHits": 1,
+      "pyqYears": [
+        2021
+      ],
+      "ardshalaTotal": 0,
+      "mustDo": 0,
+      "highYield": 0,
+      "status": "MISSING",
+      "sampleConcepts": [
+        "MUDRA Shishu loan product ceiling and classification"
+      ]
+    },
+    {
+      "subtopic": "SHG Penetration & Rural Development",
+      "pyqHits": 1,
+      "pyqYears": [
+        2021
+      ],
+      "ardshalaTotal": 0,
+      "mustDo": 0,
+      "highYield": 0,
+      "status": "MISSING",
+      "sampleConcepts": [
+        "State-wise ranking for women self-help group concentration"
+      ]
+    }
+  ]
+}

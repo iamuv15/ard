@@ -1,0 +1,123 @@
+{
+  "generatedAt": "2026-12-27T12:52:24.778Z",
+  "chapterId": 18,
+  "chapterName": "Fisheries",
+  "model": "gemini-3.5-flash-lite",
+  "totalQuestions": 103,
+  "taggedCount": 103,
+  "counts": {
+    "MUST_DO": 47,
+    "HIGH_YIELD": 41,
+    "OPTIONAL": 15
+  },
+  "evergreenCount": 39,
+  "evergreenPromoted": 11,
+  "dedupedToHY": 0,
+  "dedupedToOP": 0,
+  "gaps": [
+    {
+      "subtopic": "Aquaculture Systems & Practices",
+      "pyqHits": 3,
+      "pyqYears": [
+        2021,
+        2022,
+        2023
+      ],
+      "ardshalaTotal": 29,
+      "mustDo": 14,
+      "highYield": 15,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Polyculture definition in aquaculture",
+        "Surface feeding fish in polyculture",
+        "Growth characteristics of Catla catla among major carps"
+      ]
+    },
+    {
+      "subtopic": "Aquaculture Water Quality",
+      "pyqHits": 2,
+      "pyqYears": [
+        2022,
+        2023
+      ],
+      "ardshalaTotal": 5,
+      "mustDo": 2,
+      "highYield": 2,
+      "status": "UNDER-COVERED",
+      "sampleConcepts": [
+        "Optimum pH for freshwater aquaculture",
+        "Optimum dissolved oxygen for fish growth"
+      ]
+    },
+    {
+      "subtopic": "Fish Species & Classification",
+      "pyqHits": 1,
+      "pyqYears": [
+        2025
+      ],
+      "ardshalaTotal": 27,
+      "mustDo": 8,
+      "highYield": 12,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Identification of marine vs freshwater fish species"
+      ]
+    },
+    {
+      "subtopic": "Fish Health, Feed & Weed Mgmt",
+      "pyqHits": 1,
+      "pyqYears": [
+        2024
+      ],
+      "ardshalaTotal": 2,
+      "mustDo": 1,
+      "highYield": 1,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Classification of emergent aquatic weeds"
+      ]
+    },
+    {
+      "subtopic": "Fisheries Schemes & Policy",
+      "pyqHits": 1,
+      "pyqYears": [
+        2024
+      ],
+      "ardshalaTotal": 26,
+      "mustDo": 13,
+      "highYield": 10,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "PMMSY core objectives vs exclusions"
+      ]
+    },
+    {
+      "subtopic": "Fish Migration & Habitats",
+      "pyqHits": 1,
+      "pyqYears": [
+        2021
+      ],
+      "ardshalaTotal": 6,
+      "mustDo": 6,
+      "highYield": 0,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Potamodromous fish migration in freshwater systems"
+      ]
+    },
+    {
+      "subtopic": "Fish Processing & Preservation",
+      "pyqHits": 1,
+      "pyqYears": [
+        2021
+      ],
+      "ardshalaTotal": 8,
+      "mustDo": 3,
+      "highYield": 1,
+      "status": "Well Covered",
+      "sampleConcepts": [
+        "Fish curing definition and traditional preservation techniques"
+      ]
+    }
+  ]
+}
