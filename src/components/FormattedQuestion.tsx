@@ -42,6 +42,32 @@ export function FormattedQuestion({
     return <span className={className}>{sanitized}</span>
   }
 
+  if (resolvedLayout.type === 'case_study') {
+    return (
+      <div className={`space-y-4 ${className}`}>
+        <div className="rounded-xl border border-slate-200 bg-slate-50/90 border-l-4 border-l-indigo-500 p-4 space-y-2.5">
+          {resolvedLayout.title && (
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-2.5 py-0.5 rounded-full">
+              {resolvedLayout.title}
+            </div>
+          )}
+          <div className="space-y-2.5 font-normal text-slate-700 text-[14px] sm:text-[15px] leading-relaxed">
+            {resolvedLayout.paragraphs.map((para, idx) => (
+              <p key={idx} className="leading-[1.7]">
+                {para}
+              </p>
+            ))}
+          </div>
+        </div>
+        {resolvedLayout.question && (
+          <p className="font-bold text-slate-900 text-[15px] sm:text-[17px] leading-relaxed pt-0.5">
+            {resolvedLayout.question}
+          </p>
+        )}
+      </div>
+    )
+  }
+
   if (resolvedLayout.type === 'statement_list') {
     return (
       <div className={`space-y-3 ${className}`}>

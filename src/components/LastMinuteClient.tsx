@@ -12,6 +12,7 @@ import {
   ChevronRight,
   Clock,
   Flame,
+  HelpCircle,
   Layers,
   Loader2,
   Menu,
@@ -26,6 +27,9 @@ import {
 } from 'lucide-react'
 import { FormattedQuestion } from '@/components/FormattedQuestion'
 import { FormattedExplanation } from '@/components/FormattedExplanation'
+import { OptionExplanationsTable } from '@/components/OptionExplanationsTable'
+import { SimplifyExplanationButton } from '@/components/SimplifyExplanationButton'
+import { parseQuestionLayout } from '@/lib/questionLayout'
 import { sanitizeQuestionText } from '@/lib/sanitizeQuestion'
 
 type TierKey = 'MUST_DO' | 'HIGH_YIELD' | 'CORE' | 'OPTIONAL'
@@ -79,6 +83,11 @@ type PriorityQuestion = {
   optionC: string
   optionD: string
   optionE?: string | null
+  explanationA?: string | null
+  explanationB?: string | null
+  explanationC?: string | null
+  explanationD?: string | null
+  explanationE?: string | null
   correctAnswer: string
   explanation?: string | null
   simpleExplanation?: string | null
@@ -178,6 +187,7 @@ export default function LastMinuteClient() {
   // Subtopic accordion state (matching screenshot #3)
   const [expandedSubtopics, setExpandedSubtopics] = useState<Record<string, boolean>>({})
   const [showGaps, setShowGaps] = useState(false)
+  const [passageCollapsed, setPassageCollapsed] = useState(false)
 
   // Active quiz/practice session
   const [session, setSession] = useState<{
@@ -480,6 +490,8 @@ export default function LastMinuteClient() {
     const picked = session.answers[session.currentIndex]
     const showInstant = session.mode === 'PRACTICE' && Boolean(picked)
     const badge = getTierBadge(q.priority.tier)
+    const parsedLayout = parseQuestionLayout(sanitizeQuestionText(q.questionText))
+    const caseStudy = parsedLayout?.type === 'case_study' ? parsedLayout : null
     const opts = [
       { k: 'A', v: q.optionA },
       { k: 'B', v: q.optionB },
@@ -488,10 +500,87 @@ export default function LastMinuteClient() {
       ...(q.optionE ? [{ k: 'E', v: q.optionE }] : []),
     ]
 
+    const explainerPanel = showInstant ? (
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+        <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+          <div className="text-xs font-black uppercase tracking-wider text-slate-700">
+            Detailed Explanation
+          </div>
+          <span
+            className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${
+              picked === q.correctAnswer
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : 'bg-rose-50 text-rose-700 border-rose-200'
+            }`}
+          >
+            {picked === q.correctAnswer ? 'Correct' : `Answer: ${q.correctAnswer}`}
+          </span>
+        </div>
+
+        {q.priority.reason && (
+          <div className="text-xs text-amber-950 bg-amber-50/80 border border-amber-200 rounded-xl px-3.5 py-2.5 leading-relaxed">
+            <strong>Why it’s in {badge.label}:</strong> {q.priority.reason}
+          </div>
+        )}
+
+        {q.explanation && <FormattedExplanation text={q.explanation} />}
+
+        <OptionExplanationsTable
+          questionId={q.id}
+          options={[
+            { key: 'A', value: q.optionA, explanation: q.explanationA },
+            { key: 'B', value: q.optionB, explanation: q.explanationB },
+            { key: 'C', value: q.optionC, explanation: q.explanationC },
+            { key: 'D', value: q.optionD, explanation: q.explanationD },
+            ...(q.optionE ? [{ key: 'E', value: q.optionE, explanation: q.explanationE }] : []),
+          ]}
+          correctAnswer={q.correctAnswer}
+          selectedOption={picked || null}
+          onGenerated={exps => {
+            setSession(prev => {
+              if (!prev) return prev
+              const nextQs = prev.questions.map(item =>
+                item.id === q.id
+                  ? {
+                      ...item,
+                      explanationA: exps.A ?? item.explanationA,
+                      explanationB: exps.B ?? item.explanationB,
+                      explanationC: exps.C ?? item.explanationC,
+                      explanationD: exps.D ?? item.explanationD,
+                      explanationE: exps.E ?? item.explanationE,
+                    }
+                  : item
+              )
+              return { ...prev, questions: nextQs }
+            })
+          }}
+        />
+
+        <SimplifyExplanationButton
+          key={q.id}
+          questionId={q.id}
+          initialSimpleExplanation={q.simpleExplanation}
+        />
+      </div>
+    ) : (
+      <div className="hidden lg:flex bg-slate-100/60 border border-slate-200 border-dashed rounded-2xl p-8 min-h-[280px] items-center justify-center text-center">
+        <div>
+          <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center mx-auto mb-3 shadow-xs">
+            <HelpCircle className="w-6 h-6 text-slate-400" />
+          </div>
+          <p className="text-sm font-semibold text-slate-500">
+            Select an answer to see
+            <br />
+            detailed explanations
+          </p>
+        </div>
+      </div>
+    )
+
     return (
       <div className="min-h-screen bg-[#F8FAFC] text-slate-900 flex flex-col">
         <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-4 py-3">
-          <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
+          <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
             <button
               onClick={() => setSession(null)}
               className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-700 hover:text-slate-900 whitespace-nowrap"
@@ -523,78 +612,164 @@ export default function LastMinuteClient() {
           </div>
         </header>
 
-        <main className="max-w-3xl w-full mx-auto px-4 py-6 flex-1 space-y-5">
-          <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${badge.cls}`}>
-                {badge.label}
-              </span>
-              {q.priority.isEvergreen && (
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  <ShieldCheck className="w-3 h-3" /> Evergreen Core
-                </span>
-              )}
-              <span className="text-xs font-semibold text-slate-500">{q.priority.subtopic}</span>
-              {q.priority.matchedPyqYears.length > 0 && (
-                <span className="ml-auto text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-full">
-                  PYQ: {q.priority.matchedPyqYears.join(', ')}
-                </span>
-              )}
-            </div>
-
-            <div className="text-base sm:text-lg font-semibold text-slate-900 leading-relaxed">
-              <FormattedQuestion
-                text={q.questionText}
-                layout={q.questionLayout}
-                correctAnswerText={showInstant ? opts.find(o => o.k === q.correctAnswer)?.v || '' : ''}
-                showMatchSummary={showInstant}
-              />
-            </div>
-
-            <div className="space-y-2.5">
-              {opts.map(opt => {
-                const isPicked = picked === opt.k
-                const isAns = q.correctAnswer === opt.k
-                let cls = 'border-slate-200 bg-white hover:border-slate-400 hover:bg-slate-50 text-slate-800'
-                if (showInstant) {
-                  if (isAns) cls = 'border-emerald-500 bg-emerald-50 text-emerald-950 font-semibold'
-                  else if (isPicked) cls = 'border-rose-400 bg-rose-50 text-rose-900'
-                  else cls = 'border-slate-200 bg-slate-50/50 text-slate-500'
-                } else if (isPicked) {
-                  cls = 'border-indigo-500 bg-indigo-50 text-indigo-950 font-semibold'
-                }
-                return (
-                  <button
-                    key={opt.k}
-                    onClick={() => handleSelectOption(opt.k)}
-                    className={`w-full text-left flex items-start gap-3 px-4 py-3 rounded-xl border-2 transition-all ${cls}`}
-                  >
-                    <span className="font-black text-sm shrink-0 mt-0.5">{opt.k}.</span>
-                    <span className="text-[15px] leading-snug flex-1">
-                      {sanitizeQuestionText(opt.v)}
-                    </span>
-                    {showInstant && isAns && (
-                      <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-                    )}
-                    {showInstant && isPicked && !isAns && (
-                      <XCircle className="w-5 h-5 text-rose-500 shrink-0" />
-                    )}
-                  </button>
-                )
-              })}
-            </div>
-
-            {showInstant && (
-              <div className="space-y-3 pt-4 border-t border-slate-200">
-                {q.priority.reason && (
-                  <div className="text-xs text-slate-700 bg-amber-50/70 border border-amber-200 rounded-xl px-3.5 py-2.5">
-                    <strong>Why it’s in {badge.label}:</strong> {q.priority.reason}
+        <main className="max-w-7xl w-full mx-auto px-4 lg:px-6 py-6 flex-1 space-y-5">
+          {caseStudy ? (
+            /* ===== CASE STUDY DESKTOP SPLIT VIEW (Left sticky passage | Right question + options + explainer) ===== */
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              <div className="lg:col-span-5 lg:sticky lg:top-20 bg-white border border-slate-200 border-l-4 border-l-indigo-500 rounded-2xl p-5 shadow-xs space-y-3 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-2.5 py-0.5 rounded-full">
+                    {caseStudy.title || 'Case Study Passage'}
                   </div>
-                )}
-                {q.explanation && <FormattedExplanation text={q.explanation} />}
+                  <button
+                    onClick={() => setPassageCollapsed(prev => !prev)}
+                    className="lg:hidden text-xs font-bold text-indigo-600"
+                  >
+                    {passageCollapsed ? 'Show Passage' : 'Hide'}
+                  </button>
+                </div>
+                <div
+                  className={`${passageCollapsed ? 'hidden lg:block' : 'block'} space-y-3 text-[14.5px] font-normal text-slate-700 leading-[1.72]`}
+                >
+                  {caseStudy.paragraphs.map((para, idx) => (
+                    <p key={idx}>{para}</p>
+                  ))}
+                </div>
               </div>
-            )}
-          </div>
+
+              <div className="lg:col-span-7 space-y-5">
+                <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${badge.cls}`}>
+                      {badge.label}
+                    </span>
+                    {q.priority.isEvergreen && (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <ShieldCheck className="w-3 h-3" /> Evergreen Core
+                      </span>
+                    )}
+                    <span className="text-xs font-semibold text-slate-500">{q.priority.subtopic}</span>
+                    {q.priority.matchedPyqYears.length > 0 && (
+                      <span className="ml-auto text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-full">
+                        PYQ: {q.priority.matchedPyqYears.join(', ')}
+                      </span>
+                    )}
+                  </div>
+
+                  {caseStudy.question && (
+                    <p className="text-base sm:text-lg font-bold text-slate-900 leading-relaxed">
+                      {caseStudy.question}
+                    </p>
+                  )}
+
+                  <div className="space-y-2.5">
+                    {opts.map(opt => {
+                      const isPicked = picked === opt.k
+                      const isAns = q.correctAnswer === opt.k
+                      let cls = 'border-slate-200 bg-white hover:border-slate-400 hover:bg-slate-50 text-slate-800'
+                      if (showInstant) {
+                        if (isAns) cls = 'border-emerald-500 bg-emerald-50 text-emerald-950 font-semibold'
+                        else if (isPicked) cls = 'border-rose-400 bg-rose-50 text-rose-900'
+                        else cls = 'border-slate-200 bg-slate-50/50 text-slate-500'
+                      } else if (isPicked) {
+                        cls = 'border-indigo-500 bg-indigo-50 text-indigo-950 font-semibold'
+                      }
+                      return (
+                        <button
+                          key={opt.k}
+                          onClick={() => handleSelectOption(opt.k)}
+                          className={`w-full text-left flex items-start gap-3 px-4 py-3 rounded-xl border-2 transition-all ${cls}`}
+                        >
+                          <span className="font-black text-sm shrink-0 mt-0.5">{opt.k}.</span>
+                          <span className="text-[15px] leading-snug flex-1">
+                            {sanitizeQuestionText(opt.v)}
+                          </span>
+                          {showInstant && isAns && (
+                            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                          )}
+                          {showInstant && isPicked && !isAns && (
+                            <XCircle className="w-5 h-5 text-rose-500 shrink-0" />
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                {session.mode === 'PRACTICE' && showInstant && explainerPanel}
+              </div>
+            </div>
+          ) : (
+            /* ===== STANDARD VIEW (Matches Normal Practice Mode with Right-Side Explainer Sidebar) ===== */
+            <div className={session.mode === 'PRACTICE' ? 'grid grid-cols-1 lg:grid-cols-12 gap-5 items-start' : 'max-w-3xl mx-auto'}>
+              <div className={`${session.mode === 'PRACTICE' ? 'lg:col-span-7' : ''} bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-5`}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${badge.cls}`}>
+                    {badge.label}
+                  </span>
+                  {q.priority.isEvergreen && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      <ShieldCheck className="w-3 h-3" /> Evergreen Core
+                    </span>
+                  )}
+                  <span className="text-xs font-semibold text-slate-500">{q.priority.subtopic}</span>
+                  {q.priority.matchedPyqYears.length > 0 && (
+                    <span className="ml-auto text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-full">
+                      PYQ: {q.priority.matchedPyqYears.join(', ')}
+                    </span>
+                  )}
+                </div>
+
+                <div className="text-base sm:text-lg font-semibold text-slate-900 leading-relaxed">
+                  <FormattedQuestion
+                    text={q.questionText}
+                    layout={q.questionLayout}
+                    correctAnswerText={showInstant ? opts.find(o => o.k === q.correctAnswer)?.v || '' : ''}
+                    showMatchSummary={showInstant}
+                  />
+                </div>
+
+                <div className="space-y-2.5">
+                  {opts.map(opt => {
+                    const isPicked = picked === opt.k
+                    const isAns = q.correctAnswer === opt.k
+                    let cls = 'border-slate-200 bg-white hover:border-slate-400 hover:bg-slate-50 text-slate-800'
+                    if (showInstant) {
+                      if (isAns) cls = 'border-emerald-500 bg-emerald-50 text-emerald-950 font-semibold'
+                      else if (isPicked) cls = 'border-rose-400 bg-rose-50 text-rose-900'
+                      else cls = 'border-slate-200 bg-slate-50/50 text-slate-500'
+                    } else if (isPicked) {
+                      cls = 'border-indigo-500 bg-indigo-50 text-indigo-950 font-semibold'
+                    }
+                    return (
+                      <button
+                        key={opt.k}
+                        onClick={() => handleSelectOption(opt.k)}
+                        className={`w-full text-left flex items-start gap-3 px-4 py-3 rounded-xl border-2 transition-all ${cls}`}
+                      >
+                        <span className="font-black text-sm shrink-0 mt-0.5">{opt.k}.</span>
+                        <span className="text-[15px] leading-snug flex-1">
+                          {sanitizeQuestionText(opt.v)}
+                        </span>
+                        {showInstant && isAns && (
+                          <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                        )}
+                        {showInstant && isPicked && !isAns && (
+                          <XCircle className="w-5 h-5 text-rose-500 shrink-0" />
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {session.mode === 'PRACTICE' && (
+                <div className="lg:col-span-5 lg:sticky lg:top-20 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
+                  {explainerPanel}
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="flex items-center justify-between gap-3">
             <button

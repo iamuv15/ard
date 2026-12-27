@@ -29,7 +29,14 @@ export interface StatementListLayout {
   items: MatchItem[]
 }
 
-export type QuestionLayout = MatchTableLayout | StatementListLayout
+export interface CaseStudyLayout {
+  type: 'case_study'
+  title?: string
+  paragraphs: string[]
+  question: string
+}
+
+export type QuestionLayout = MatchTableLayout | StatementListLayout | CaseStudyLayout
 
 export interface MatchPair {
   left: string
@@ -222,8 +229,95 @@ function parseListIPair(raw: string): MatchTableLayout | null {
   }
 }
 
+const CASE_STUDY_START_RE = /^(Case\s+Study(?:\s+\d+)?\s*[:\-–]\s*[^.?!\n]{3,90}?)(?=\s+(?:[A-Z][a-z]+|An|A|The|In|On|During|At|Suppose|Consider|Assume|While|When|Farmer|Farmers)\b)/i
+
+const CASE_STUDY_QUESTION_LEAD_RE =
+  /((?:Which|What|Who|Where|When|Why|How|Identify|Select|Choose|Based\s+on\s+(?:the\s+)?(?:above|case|passage|scenario|information)|From\s+the\s+(?:above|case|passage|scenario))[^.]*\??\s*)$/i
+
+function splitIntoReadableParagraphs(passage: string): string[] {
+  const normalized = passage.replace(/\r\n/g, '\n').trim()
+  if (!normalized) return []
+
+  // Preserve intentional line breaks first
+  if (normalized.includes('\n')) {
+    const blocks = normalized
+      .split(/\n+/)
+      .map(b => b.trim())
+      .filter(Boolean)
+    if (blocks.length >= 2) return blocks
+  }
+
+  // Auto-break long single-block passages at clear narrative/step transitions
+  const withBreaks = normalized.replace(
+    /\s+(?=(?:First(?:ly)?,|Second(?:ly)?,|Third(?:ly)?,|Finally,|Lastly,|At the same time,|Later,|Subsequently,|Meanwhile,|However,|Moreover,|Furthermore,|Therefore,|Additionally,|In contrast,|On the other hand,|To correct|To address)\b)/gi,
+    '\n'
+  )
+
+  const parts = withBreaks
+    .split('\n')
+    .map(p => p.trim())
+    .filter(Boolean)
+  if (parts.length >= 2) return parts
+
+  // Fallback: chunk long passages into ~2-3 sentence paragraphs
+  const sentences = normalized.match(/[^.!?]+[.!?]+(?:\s|$)/g)
+  if (!sentences || sentences.length <= 3) return [normalized]
+  const out: string[] = []
+  for (let i = 0; i < sentences.length; i += 2) {
+    out.push(sentences.slice(i, i + 2).join('').trim())
+  }
+  return out
+}
+
+function parseCaseStudy(raw: string): CaseStudyLayout | null {
+  const text = raw.replace(/\r\n/g, '\n').trim()
+  const hasCaseHeader = /^Case\s+Study\b/i.test(text)
+  if (!hasCaseHeader && text.length < 420) return null
+
+  let title: string | undefined
+  let body = text
+
+  const titleMatch = text.match(CASE_STUDY_START_RE)
+  if (titleMatch) {
+    title = titleMatch[1].replace(/[:\-–\s]+$/, '').trim()
+    body = text.slice(titleMatch[0].length).trim()
+  }
+
+  // Extract trailing question sentence(s)
+  let question = ''
+  let passage = body
+
+  // Look for the last sentence boundary followed by a question lead
+  const qIndex = body.search(
+    /(?:[.!]\s+|\n+)((?:Which|What|Who|Where|When|Why|How|Identify|Select|Choose|Based\s+on\s+(?:the\s+)?(?:above|case|passage|scenario|information)|From\s+the\s+(?:above|case|passage|scenario))\b[\s\S]*)$/i
+  )
+  if (qIndex !== -1) {
+    const afterPunct = body.slice(qIndex).replace(/^[.!\s]+/, '').trim()
+    if (afterPunct.length >= 12 && afterPunct.length <= 420) {
+      passage = body.slice(0, qIndex + 1).trim()
+      question = afterPunct
+    }
+  } else {
+    const trailing = body.match(CASE_STUDY_QUESTION_LEAD_RE)
+    if (trailing && trailing.index !== undefined && trailing.index > 60) {
+      passage = body.slice(0, trailing.index).trim()
+      question = trailing[1].trim()
+    }
+  }
+
+  if (!passage || passage.length < 120) return null
+  if (!hasCaseHeader && !question) return null
+
+  return {
+    type: 'case_study',
+    title,
+    paragraphs: splitIntoReadableParagraphs(passage),
+    question,
+  }
+}
+
 /**
- * Deterministic parser for clean "Match the following" / tabular questions.
+ * Deterministic parser for clean "Match the following" / tabular / case study questions.
  * Returns null if the question cannot be parsed cleanly and safely.
  */
 export function parseQuestionLayout(rawText?: string | null): QuestionLayout | null {
@@ -236,6 +330,9 @@ export function parseQuestionLayout(rawText?: string | null): QuestionLayout | n
 
   const fromLists = parseListIPair(text)
   if (fromLists) return fromLists
+
+  const fromCase = parseCaseStudy(text)
+  if (fromCase) return fromCase
 
   return null
 }

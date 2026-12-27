@@ -33,18 +33,14 @@ const DELAY_MS = Math.max(parseInt(getArg('--delay-ms', '1500'), 10) || 1500, 0)
 const LIMIT_BATCHES = parseInt(getArg('--limit-batches', '0'), 10) || 0
 const MODEL = getArg('--model', process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite')
 
-// 3. Round-robin key pool
+// 3. Dynamically load ALL unique Gemini API keys (GEMINI_API_KEY, GEMINI_API_KEY_2..N)
 function getAllGeminiKeys() {
-  const candidates = [
-    process.env.GEMINI_API_KEY,
-    process.env.GEMINI_API_KEY_2,
-    process.env.GEMINI_API_KEY_3,
-    process.env.GEMINI_API_KEY_4,
-    process.env.GEMINI_API_KEY_5,
-    process.env.GEMINI_API_KEY_6,
-    process.env.GEMINI_API_KEY_7,
-    process.env.GEMINI_API_KEY_8,
-  ]
+  const candidates = []
+  if (process.env.GEMINI_API_KEY) candidates.push(process.env.GEMINI_API_KEY)
+  const numbered = Object.entries(process.env)
+    .filter(([k, v]) => /^GEMINI_API_KEY_\d+$/.test(k) && v)
+    .sort((a, b) => Number(a[0].split('_').pop()) - Number(b[0].split('_').pop()))
+  for (const [, v] of numbered) candidates.push(v)
   if (process.env.GEMINI_API_KEYS) {
     for (const part of process.env.GEMINI_API_KEYS.split(',')) {
       candidates.push(part)
