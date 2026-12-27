@@ -61,6 +61,14 @@ export async function GET(
             explanation: true,
             simpleExplanation: true,
             topic: true,
+            concepts: {
+              select: {
+                id: true,
+                term: true,
+                slug: true,
+                category: true,
+              },
+            },
           },
         },
       },
@@ -113,6 +121,7 @@ export async function GET(
       explanation: r.question.explanation,
       simpleExplanation: r.question.simpleExplanation,
       topic: r.question.topic,
+      concepts: r.question.concepts || [],
       priority: {
         tier: r.tier,
         subtopic: r.subtopic,

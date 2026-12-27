@@ -27,8 +27,8 @@ import {
 } from 'lucide-react'
 import { FormattedQuestion } from '@/components/FormattedQuestion'
 import { FormattedExplanation } from '@/components/FormattedExplanation'
-import { OptionExplanationsTable } from '@/components/OptionExplanationsTable'
-import { SimplifyExplanationButton } from '@/components/SimplifyExplanationButton'
+import { QuestionExplainerPanel, type ConceptTag } from '@/components/QuestionExplainerPanel'
+import { ConceptDossierModal } from '@/components/concepts/ConceptDossierModal'
 import { parseQuestionLayout } from '@/lib/questionLayout'
 import { sanitizeQuestionText } from '@/lib/sanitizeQuestion'
 
@@ -107,6 +107,7 @@ type PriorityQuestion = {
   explanation?: string | null
   simpleExplanation?: string | null
   topic?: string | null
+  concepts?: ConceptTag[]
   priority: {
     tier: 'MUST_DO' | 'HIGH_YIELD' | 'OPTIONAL'
     subtopic: string
@@ -232,6 +233,7 @@ export default function LastMinuteClient() {
   const [showGaps, setShowGaps] = useState(false)
   const [passageCollapsed, setPassageCollapsed] = useState(false)
   const [jumpInput, setJumpInput] = useState('')
+  const [activeConceptSlug, setActiveConceptSlug] = useState<string | null>(null)
 
   // Active quiz/practice session
   const [session, setSession] = useState<{
@@ -648,67 +650,64 @@ export default function LastMinuteClient() {
     ]
 
     const explainerPanel = showInstant ? (
-      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
-        <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
-          <div className="text-xs font-black uppercase tracking-wider text-slate-700">
-            Detailed Explanation
-          </div>
-          <span
-            className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${
-              picked === q.correctAnswer
-                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                : 'bg-rose-50 text-rose-700 border-rose-200'
-            }`}
-          >
-            {picked === q.correctAnswer ? 'Correct' : `Answer: ${q.correctAnswer}`}
-          </span>
-        </div>
-
-        {q.priority.reason && (
-          <div className="text-xs text-amber-950 bg-amber-50/80 border border-amber-200 rounded-xl px-3.5 py-2.5 leading-relaxed">
-            <strong>Why it’s in {badge.label}:</strong> {q.priority.reason}
-          </div>
-        )}
-
-        {q.explanation && <FormattedExplanation text={q.explanation} />}
-
-        <OptionExplanationsTable
-          questionId={q.id}
-          options={[
-            { key: 'A', value: q.optionA, explanation: q.explanationA },
-            { key: 'B', value: q.optionB, explanation: q.explanationB },
-            { key: 'C', value: q.optionC, explanation: q.explanationC },
-            { key: 'D', value: q.optionD, explanation: q.explanationD },
-            ...(q.optionE ? [{ key: 'E', value: q.optionE, explanation: q.explanationE }] : []),
-          ]}
-          correctAnswer={q.correctAnswer}
-          selectedOption={picked || null}
-          onGenerated={exps => {
-            setSession(prev => {
-              if (!prev) return prev
-              const nextQs = prev.questions.map(item =>
-                item.id === q.id
-                  ? {
-                      ...item,
-                      explanationA: exps.A ?? item.explanationA,
-                      explanationB: exps.B ?? item.explanationB,
-                      explanationC: exps.C ?? item.explanationC,
-                      explanationD: exps.D ?? item.explanationD,
-                      explanationE: exps.E ?? item.explanationE,
-                    }
-                  : item
-              )
-              return { ...prev, questions: nextQs }
-            })
-          }}
-        />
-
-        <SimplifyExplanationButton
-          key={q.id}
-          questionId={q.id}
-          initialSimpleExplanation={q.simpleExplanation}
-        />
-      </div>
+      <QuestionExplainerPanel
+        questionId={q.id}
+        correctAnswer={q.correctAnswer}
+        selectedOption={picked || null}
+        explanation={q.explanation}
+        simpleExplanation={q.simpleExplanation}
+        concepts={q.concepts}
+        onSelectConcept={slug => setActiveConceptSlug(slug)}
+        options={[
+          { key: 'A', value: q.optionA, explanation: q.explanationA },
+          { key: 'B', value: q.optionB, explanation: q.explanationB },
+          { key: 'C', value: q.optionC, explanation: q.explanationC },
+          { key: 'D', value: q.optionD, explanation: q.explanationD },
+          ...(q.optionE ? [{ key: 'E', value: q.optionE, explanation: q.explanationE }] : []),
+        ]}
+        onOptionExplanationsGenerated={exps => {
+          setSession(prev => {
+            if (!prev) return prev
+            const nextQs = prev.questions.map(item =>
+              item.id === q.id
+                ? {
+                    ...item,
+                    explanationA: exps.A ?? item.explanationA,
+                    explanationB: exps.B ?? item.explanationB,
+                    explanationC: exps.C ?? item.explanationC,
+                    explanationD: exps.D ?? item.explanationD,
+                    explanationE: exps.E ?? item.explanationE,
+                  }
+                : item
+            )
+            return { ...prev, questions: nextQs }
+          })
+        }}
+        onEnriched={(newExp, newConcepts) => {
+          setSession(prev => {
+            if (!prev) return prev
+            const nextQs = prev.questions.map(item =>
+              item.id === q.id
+                ? {
+                    ...item,
+                    explanation: newExp,
+                    ...(newConcepts ? { concepts: newConcepts } : {}),
+                  }
+                : item
+            )
+            return { ...prev, questions: nextQs }
+          })
+        }}
+        priorityNote={
+          q.priority.reason
+            ? {
+                tierLabel: badge.label,
+                reason: q.priority.reason,
+                years: q.priority.matchedPyqYears,
+              }
+            : null
+        }
+      />
     ) : (
       <div className="hidden lg:flex bg-slate-100/60 border border-slate-200 border-dashed rounded-2xl p-8 min-h-[280px] items-center justify-center text-center">
         <div>
@@ -1016,7 +1015,7 @@ export default function LastMinuteClient() {
               </div>
 
               {session.mode === 'PRACTICE' && (
-                <div className="lg:col-span-5 lg:sticky lg:top-20 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
+                <div className="lg:col-span-5">
                   {explainerPanel}
                 </div>
               )}
@@ -1063,6 +1062,12 @@ export default function LastMinuteClient() {
             )}
           </div>
         </main>
+        {activeConceptSlug && (
+          <ConceptDossierModal
+            slug={activeConceptSlug}
+            onClose={() => setActiveConceptSlug(null)}
+          />
+        )}
       </div>
     )
   }
