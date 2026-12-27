@@ -51,6 +51,7 @@ type GapRow = {
 type ChapterSummary = {
   id: number
   name: string
+  pyqCount?: number
   total: number
   counts: {
     MUST_DO: number
@@ -66,6 +67,7 @@ type BasicChapter = {
   id: number
   name: string
   order: number
+  pyqCount?: number
 }
 
 type PriorityQuestion = {
@@ -761,7 +763,7 @@ export default function LastMinuteClient() {
                     <div className="text-xs font-bold truncate">{ch.name}</div>
                     <div className="text-[10px] text-slate-500 truncate">
                       {summary
-                        ? `${summary.counts.MUST_DO} Must Do · ${summary.total} Qs`
+                        ? `${summary.pyqCount ? `${summary.pyqCount} PYQs · ` : ''}${summary.counts.MUST_DO} Must Do · ${summary.total} Qs`
                         : 'Tagging soon'}
                     </div>
                   </div>
