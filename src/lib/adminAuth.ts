@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers'
-import { jwtVerify } from 'jose'
 import prisma from '@/lib/prisma'
+import { getUserSession } from '@/lib/auth'
 
 export async function checkAdminAuth(): Promise<boolean> {
   const cookieStore = await cookies()
@@ -12,21 +12,16 @@ export async function checkAdminAuth(): Promise<boolean> {
     return true
   }
 
-  const token = cookieStore.get('auth_token')?.value
-  if (token) {
-    try {
-      const secret = process.env.JWT_SECRET || 'fallback-secret-key-change-me'
-      const { payload } = await jwtVerify(token, new TextEncoder().encode(secret))
-      if (String(payload?.role || '').toUpperCase() === 'ADMIN') return true
-      if (payload?.id) {
-        const dbUser = await prisma.user.findUnique({
-          where: { id: Number(payload.id) },
-          select: { role: true },
-        })
-        if (String(dbUser?.role || '').toUpperCase() === 'ADMIN') return true
-      }
-    } catch {
-      // ignore
+  // Works for both auth_token JWT AND Liveshala Hub Supabase SSO sessions
+  const user = await getUserSession()
+  if (user) {
+    if (String(user.role || '').toUpperCase() === 'ADMIN') return true
+    if (user.id) {
+      const dbUser = await prisma.user.findUnique({
+        where: { id: Number(user.id) },
+        select: { role: true },
+      })
+      if (String(dbUser?.role || '').toUpperCase() === 'ADMIN') return true
     }
   }
   return false

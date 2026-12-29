@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
-import { jwtVerify } from 'jose'
 import prisma from '@/lib/prisma'
+import { getUserSession } from '@/lib/auth'
 
 export async function GET() {
   try {
@@ -9,18 +9,8 @@ export async function GET() {
     const adminSession = cookieStore.get('admin_session')?.value
     const isAdminSession = adminSession === 'true' || adminSession === 'authenticated'
 
-    const token = cookieStore.get('auth_token')?.value
-    let user: any = null
-
-    if (token) {
-      try {
-        const secret = process.env.JWT_SECRET || 'fallback-secret-key-change-me'
-        const { payload } = await jwtVerify(token, new TextEncoder().encode(secret))
-        user = payload
-      } catch {
-        // ignore invalid user token
-      }
-    }
+    // Works for both auth_token JWT AND Liveshala Hub Supabase SSO sessions
+    const user = await getUserSession()
 
     let dbIsAdmin = false
     if (user?.id) {
@@ -37,7 +27,9 @@ export async function GET() {
 
     return NextResponse.json({
       isAdmin,
-      user: user ? { id: user.id, email: user.email, name: user.name, role: dbIsAdmin ? 'ADMIN' : user.role } : null
+      user: user
+        ? { id: user.id, email: user.email, name: user.name, role: dbIsAdmin ? 'ADMIN' : user.role }
+        : null,
     })
   } catch (err) {
     return NextResponse.json({ isAdmin: false, user: null })
