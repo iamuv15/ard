@@ -494,7 +494,7 @@ Please break down:
         <div className="text-sm font-bold text-gray-800 shrink-0">Score: <span className="text-blue-600">{score}</span></div>
       </div>
 
-      <div className="max-w-6xl w-full mx-auto p-4 md:p-6 lg:p-8 flex-1">
+      <div className="max-w-6xl w-full mx-auto p-4 md:p-6 lg:p-8 flex-1 overflow-x-hidden">
         
         {/* Voice Tutor Header Bar */}
         <VoiceTutorBar
@@ -525,11 +525,11 @@ Please break down:
           </div>
         </div>
 
-        <div className="flex flex-col lg:flex-row gap-8">
+        <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 min-w-0">
           
           {/* Main Content (Question & Options) */}
-          <div className="flex-1">
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 lg:p-8 mb-6">
+          <div className="flex-1 min-w-0">
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 lg:p-8 mb-6 overflow-hidden">
               
               {/* Semantic Prompt block for Chrome's Native Gemini Side Panel */}
               <div className="sr-only" aria-hidden="false">
@@ -547,8 +547,8 @@ Please break down:
                 </p>
               </div>
 
-              <div className="flex items-center justify-between gap-3 mb-4">
-                <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex flex-wrap items-center justify-between gap-2.5 mb-4">
+                <div className="flex items-center gap-2 flex-wrap min-w-0">
                   {currentQ.topic && (
                     <span className="inline-block px-2.5 py-1 bg-gray-100 text-gray-700 text-[10px] font-black uppercase tracking-widest rounded">
                       {currentQ.topic}
@@ -571,19 +571,8 @@ Please break down:
                   )}
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleOpenGeminiInChrome}
-                    title="Copy prompt for Chrome Gemini Side Panel (Alt + G)"
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all border shadow-sm bg-gradient-to-r from-blue-50 to-indigo-50 border-indigo-200 text-indigo-700 hover:from-blue-100 hover:to-indigo-100 hover:border-indigo-300 cursor-pointer group"
-                  >
-                    <Sparkles className="w-3.5 h-3.5 text-indigo-600 group-hover:scale-110 transition-transform" />
-                    <span>Ask Gemini</span>
-                    <span className="text-[10px] bg-white text-indigo-800 px-1.5 py-0.5 rounded font-mono border border-indigo-200/80 shadow-2xs">Alt+G</span>
-                  </button>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <ReportQuestionButton key={currentQ.id} questionId={currentQ.id} />
-                  <AdminSendToSheetButton key={`sheet-${currentQ.id}`} questionId={currentQ.id} />
                   <AdminHideQuestionButton
                     key={`hide-${currentQ.id}`}
                     questionId={currentQ.id}
