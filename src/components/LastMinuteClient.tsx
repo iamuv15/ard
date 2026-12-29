@@ -234,6 +234,7 @@ export default function LastMinuteClient() {
   const [passageCollapsed, setPassageCollapsed] = useState(false)
   const [jumpInput, setJumpInput] = useState('')
   const [activeConceptSlug, setActiveConceptSlug] = useState<string | null>(null)
+  const [reviewFilter, setReviewFilter] = useState<'ALL' | 'INCORRECT' | 'CORRECT' | 'UNATTEMPTED'>('ALL')
 
   // Active quiz/practice session
   const [session, setSession] = useState<{
@@ -488,19 +489,46 @@ export default function LastMinuteClient() {
 
     if (session.submitted) {
       const pct = totalQ > 0 ? Math.round((score / totalQ) * 100) : 0
+      const reviewItems = session.questions.map((q, idx) => {
+        const picked = session.answers[idx]
+        const status: 'CORRECT' | 'INCORRECT' | 'UNATTEMPTED' = !picked
+          ? 'UNATTEMPTED'
+          : picked === q.correctAnswer
+          ? 'CORRECT'
+          : 'INCORRECT'
+        return { q, idx, picked, status }
+      })
+      const correctCount = reviewItems.filter(item => item.status === 'CORRECT').length
+      const incorrectCount = reviewItems.filter(item => item.status === 'INCORRECT').length
+      const unansweredCount = reviewItems.filter(item => item.status === 'UNATTEMPTED').length
+      const filteredItems = reviewItems.filter(item =>
+        reviewFilter === 'ALL' ? true : item.status === reviewFilter
+      )
+      const filterTabs: { key: 'ALL' | 'INCORRECT' | 'CORRECT' | 'UNATTEMPTED'; label: string; count: number; activeCls: string }[] = [
+        { key: 'ALL', label: 'All', count: totalQ, activeCls: 'bg-slate-900 text-white border-slate-900' },
+        { key: 'INCORRECT', label: 'Incorrect', count: incorrectCount, activeCls: 'bg-rose-600 text-white border-rose-600' },
+        { key: 'CORRECT', label: 'Correct', count: correctCount, activeCls: 'bg-emerald-600 text-white border-emerald-600' },
+        ...(unansweredCount > 0
+          ? [{ key: 'UNATTEMPTED' as const, label: 'Unanswered', count: unansweredCount, activeCls: 'bg-amber-600 text-white border-amber-600' }]
+          : []),
+      ]
       return (
         <div className="min-h-screen bg-[#F8FAFC] text-slate-900">
           <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-4 py-3">
             <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
               <button
-                onClick={() => setSession(null)}
+                onClick={() => {
+                  setReviewFilter('ALL')
+                  setSession(null)
+                }}
                 className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-700 hover:text-slate-900 whitespace-nowrap"
               >
                 <ArrowLeft className="w-4 h-4" /> Back
               </button>
               <div className="text-sm font-bold text-slate-900 truncate">{session.label}</div>
               <button
-                onClick={() =>
+                onClick={() => {
+                  setReviewFilter('ALL')
                   setSession({
                     ...session,
                     currentIndex: 0,
@@ -508,7 +536,7 @@ export default function LastMinuteClient() {
                     submitted: false,
                     timeLeftSec: session.questions.length * 60,
                   })
-                }
+                }}
                 className="inline-flex items-center gap-1.5 text-xs font-bold bg-slate-900 text-white px-3 py-1.5 rounded-lg hover:bg-slate-800 whitespace-nowrap"
               >
                 <RotateCcw className="w-3.5 h-3.5" /> Retry
@@ -527,19 +555,62 @@ export default function LastMinuteClient() {
                 </h2>
                 <p className="text-sm text-slate-600 mt-0.5">
                   Attempted {answeredCount} of {totalQ} questions
+                  <span className="mx-2 text-slate-300">·</span>
+                  <span className="text-emerald-700 font-semibold">{correctCount} correct</span>
+                  <span className="mx-2 text-slate-300">·</span>
+                  <span className="text-rose-700 font-semibold">{incorrectCount} incorrect</span>
+                  {unansweredCount > 0 && (
+                    <>
+                      <span className="mx-2 text-slate-300">·</span>
+                      <span className="text-amber-700 font-semibold">{unansweredCount} unanswered</span>
+                    </>
+                  )}
                 </p>
               </div>
               <button
-                onClick={() => { setSession(null); refreshOverview() }}
+                onClick={() => {
+                  setReviewFilter('ALL')
+                  setSession(null)
+                  refreshOverview()
+                }}
                 className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm"
               >
                 Back to Modules
               </button>
             </div>
 
+            <div className="flex flex-wrap items-center gap-2">
+              {filterTabs.map(tab => {
+                const isActive = reviewFilter === tab.key
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setReviewFilter(tab.key)}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
+                      isActive
+                        ? tab.activeCls
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
+                      isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                    }`}>
+                      {tab.count}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+
+            {filteredItems.length === 0 ? (
+              <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm font-semibold text-slate-500">
+                No questions match this filter.
+              </div>
+            ) : (
             <div className="space-y-4">
-              {session.questions.map((q, idx) => {
-                const picked = session.answers[idx]
+              {filteredItems.map(({ q, idx, picked }) => {
                 const isCorrect = picked === q.correctAnswer
                 const badge = getTierBadge(q.priority.tier)
                 const opts = [
@@ -630,6 +701,7 @@ export default function LastMinuteClient() {
                 )
               })}
             </div>
+            )}
           </main>
         </div>
       )

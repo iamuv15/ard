@@ -3,7 +3,7 @@
 import { useState, useEffect, Suspense } from 'react'
 import { useRouter, useParams, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { Loader2, ArrowRight, CheckCircle2, XCircle, HelpCircle, ChevronLeft, Bookmark, Sparkles, Volume2, Check, ExternalLink } from 'lucide-react'
+import { Loader2, ArrowRight, CheckCircle2, XCircle, HelpCircle, ChevronLeft, ChevronRight, Bookmark, Sparkles, Volume2, Check, ExternalLink, RotateCcw } from 'lucide-react'
 import { ReportQuestionButton } from '@/components/ReportQuestionButton'
 import { FormattedExplanation } from '@/components/FormattedExplanation'
 import { SimplifyExplanationButton } from '@/components/SimplifyExplanationButton'
@@ -61,6 +61,8 @@ function QuizPageContent() {
   const [sessionTitle, setSessionTitle] = useState<string | null>(null)
   const [practiceSessionId, setPracticeSessionId] = useState<string | null>(null)
   const [answersMap, setAnswersMap] = useState<Record<string, string>>({})
+  const [reviewFilter, setReviewFilter] = useState<'ALL' | 'INCORRECT' | 'CORRECT' | 'UNATTEMPTED'>('ALL')
+  const [highestIndex, setHighestIndex] = useState(0)
   const router = useRouter()
   const params = useParams()
   const searchParams = useSearchParams()
@@ -181,6 +183,7 @@ Please break down:
             setQuestions(qs)
             setAnswersMap(restoredAnswers)
             setCurrentIndex(restoredIdx)
+            setHighestIndex(restoredIdx)
             setScore(restoredScore)
             const curAns = restoredAnswers[String(restoredIdx)]
             if (curAns) {
@@ -342,31 +345,327 @@ Please break down:
     )
   }
 
+  const goToQuestion = (targetIdx: number) => {
+    if (targetIdx < 0 || targetIdx >= questions.length) return
+    voiceTutor.stopAudio()
+    const saved = answersMap[String(targetIdx)] || null
+    setCurrentIndex(targetIdx)
+    setHighestIndex(prev => Math.max(prev, targetIdx))
+    setSelectedOption(saved)
+    setIsAnswered(Boolean(saved))
+    setExpanded({})
+    window.scrollTo(0, 0)
+  }
+
+  const getPaginationItems = (cur: number, total: number): Array<number | 'ellipsis'> => {
+    if (total <= 11) return Array.from({ length: total }, (_, i) => i)
+    const pages = new Set<number>([0, total - 1, cur])
+    for (let d = -2; d <= 2; d++) {
+      const p = cur + d
+      if (p > 0 && p < total - 1) pages.add(p)
+    }
+    if (cur <= 3) {
+      for (let i = 0; i < Math.min(6, total); i++) pages.add(i)
+    }
+    if (cur >= total - 4) {
+      for (let i = Math.max(0, total - 6); i < total; i++) pages.add(i)
+    }
+    const sorted = Array.from(pages).sort((a, b) => a - b)
+    const out: Array<number | 'ellipsis'> = []
+    for (let i = 0; i < sorted.length; i++) {
+      if (i > 0 && sorted[i] - sorted[i - 1] > 1) out.push('ellipsis')
+      out.push(sorted[i])
+    }
+    return out
+  }
+
   if (isFinished) {
+    const totalQ = questions.length
+    const reviewItems = questions.map((q, idx) => {
+      const picked = answersMap[String(idx)]
+      const correctAns = q.correctAnswer.toUpperCase()
+      const status: 'CORRECT' | 'INCORRECT' | 'UNATTEMPTED' = !picked
+        ? 'UNATTEMPTED'
+        : picked.toUpperCase() === correctAns
+        ? 'CORRECT'
+        : 'INCORRECT'
+      return { q, idx, picked, correctAns, status }
+    })
+    const correctCount = reviewItems.filter(item => item.status === 'CORRECT').length
+    const incorrectCount = reviewItems.filter(item => item.status === 'INCORRECT').length
+    const unansweredCount = reviewItems.filter(item => item.status === 'UNATTEMPTED').length
+    const attemptedCount = correctCount + incorrectCount
+    const pct = totalQ > 0 ? Math.round((correctCount / totalQ) * 100) : 0
+    const filteredItems = reviewItems.filter(item =>
+      reviewFilter === 'ALL' ? true : item.status === reviewFilter
+    )
+    const filterTabs: { key: 'ALL' | 'INCORRECT' | 'CORRECT' | 'UNATTEMPTED'; label: string; count: number; activeCls: string }[] = [
+      { key: 'ALL', label: 'All', count: totalQ, activeCls: 'bg-slate-900 text-white border-slate-900' },
+      { key: 'INCORRECT', label: 'Incorrect', count: incorrectCount, activeCls: 'bg-rose-600 text-white border-rose-600' },
+      { key: 'CORRECT', label: 'Correct', count: correctCount, activeCls: 'bg-emerald-600 text-white border-emerald-600' },
+      ...(unansweredCount > 0
+        ? [{ key: 'UNATTEMPTED' as const, label: 'Unanswered', count: unansweredCount, activeCls: 'bg-amber-600 text-white border-amber-600' }]
+        : []),
+    ]
+
     return (
-      <div className="min-h-screen flex flex-col bg-gray-50">
-        <div className="h-14 bg-white border-b border-gray-200 flex items-center px-6 shrink-0">
-          <Link href="/" className="flex items-center gap-2 text-gray-600 hover:text-gray-900 text-sm font-medium">
+      <div className="min-h-screen flex flex-col bg-gray-50 text-gray-900">
+        <div className="h-14 bg-white border-b border-gray-200 flex items-center justify-between px-6 sticky top-0 z-20 shrink-0 shadow-sm">
+          <Link href="/" className="flex items-center gap-2 text-gray-600 hover:text-gray-900 text-sm font-medium whitespace-nowrap">
             <ChevronLeft className="w-4 h-4" /> Back to Dashboard
           </Link>
+          {sessionTitle && (
+            <span className="text-sm font-bold text-gray-900 truncate max-w-md px-3">
+              {sessionTitle}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setReviewFilter('ALL')
+              setAnswersMap({})
+              setScore(0)
+              setCurrentIndex(0)
+              setHighestIndex(0)
+              setSelectedOption(null)
+              setIsAnswered(false)
+              setExpanded({})
+              setIsFinished(false)
+              window.scrollTo(0, 0)
+            }}
+            className="inline-flex items-center gap-1.5 text-xs font-bold bg-gray-900 text-white px-3 py-1.5 rounded-lg hover:bg-black whitespace-nowrap cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" /> Retry
+          </button>
         </div>
-        <div className="flex-1 flex items-center justify-center p-4">
-          <div className="max-w-md w-full bg-white p-8 rounded-2xl shadow-sm border border-gray-200 text-center">
-            <div className="w-20 h-20 mx-auto bg-green-50 border border-green-100 rounded-full flex items-center justify-center mb-6">
-              <CheckCircle2 className="w-10 h-10 text-green-500" />
+
+        <main className="max-w-4xl w-full mx-auto px-4 py-6 space-y-6">
+          {/* Summary Card */}
+          <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <div className="w-16 h-16 bg-green-50 border border-green-100 rounded-full flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-8 h-8 text-green-500" />
+              </div>
+              <div>
+                <div className="text-xs font-bold uppercase tracking-wider text-blue-600">
+                  Practice Complete!
+                </div>
+                <h2 className="text-2xl font-black text-gray-900 mt-0.5">
+                  {correctCount} / {totalQ} Correct ({pct}%)
+                </h2>
+                <p className="text-sm text-gray-600 mt-0.5">
+                  Attempted {attemptedCount} of {totalQ} questions
+                  <span className="mx-2 text-gray-300">·</span>
+                  <span className="text-emerald-700 font-semibold">{correctCount} correct</span>
+                  <span className="mx-2 text-gray-300">·</span>
+                  <span className="text-rose-700 font-semibold">{incorrectCount} incorrect</span>
+                  {unansweredCount > 0 && (
+                    <>
+                      <span className="mx-2 text-gray-300">·</span>
+                      <span className="text-amber-700 font-semibold">{unansweredCount} unanswered</span>
+                    </>
+                  )}
+                </p>
+              </div>
             </div>
-            <h2 className="text-3xl font-black text-gray-900 mb-2">Practice Complete!</h2>
-            <p className="text-gray-500 font-medium mb-8">
-              You scored {score} out of {questions.length}.
-            </p>
             <button
               onClick={() => router.push('/')}
-              className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition-colors shadow-sm"
+              className="py-2.5 px-5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm rounded-xl transition-colors shadow-sm cursor-pointer"
             >
               Return Home
             </button>
           </div>
-        </div>
+
+          {/* Filter Pills */}
+          <div className="flex flex-wrap items-center gap-2">
+            {filterTabs.map(tab => {
+              const isActive = reviewFilter === tab.key
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setReviewFilter(tab.key)}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
+                    isActive
+                      ? tab.activeCls
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
+                    isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                  }`}>
+                    {tab.count}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+
+          {/* Detailed Question Breakdown */}
+          {filteredItems.length === 0 ? (
+            <div className="bg-white border border-gray-200 rounded-2xl p-8 text-center text-sm font-semibold text-gray-500">
+              No questions match this filter.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {filteredItems.map(({ q, idx, picked, correctAns, status }) => {
+                const qOpts = [
+                  { key: 'A', value: q.optionA, explanation: q.explanationA },
+                  { key: 'B', value: q.optionB, explanation: q.explanationB },
+                  { key: 'C', value: q.optionC, explanation: q.explanationC },
+                  { key: 'D', value: q.optionD, explanation: q.explanationD },
+                  ...(q.optionE ? [{ key: 'E', value: q.optionE, explanation: q.explanationE }] : []),
+                ].filter(opt => opt.value !== 'undefined' && opt.value !== '' && opt.value !== null)
+
+                return (
+                  <div
+                    key={q.id}
+                    className="bg-white border border-gray-200 rounded-2xl p-5 md:p-6 space-y-4 shadow-sm"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2 min-w-0">
+                        <span className="text-xs font-black text-gray-500">Q{idx + 1}</span>
+                        {q.topic && (
+                          <span className="px-2 py-0.5 bg-gray-100 text-gray-700 text-[10px] font-black uppercase tracking-wider rounded">
+                            {q.topic}
+                          </span>
+                        )}
+                        {q.difficulty === 'EASY' && (
+                          <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[10px] font-black uppercase rounded">
+                            Easy
+                          </span>
+                        )}
+                        {q.difficulty === 'MEDIUM' && (
+                          <span className="px-2 py-0.5 bg-amber-100 text-amber-800 text-[10px] font-black uppercase rounded">
+                            Medium
+                          </span>
+                        )}
+                        {q.difficulty === 'HARD' && (
+                          <span className="px-2 py-0.5 bg-rose-100 text-rose-800 text-[10px] font-black uppercase rounded">
+                            Hard
+                          </span>
+                        )}
+                      </div>
+                      {status === 'CORRECT' ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Correct
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded-full">
+                          <XCircle className="w-3.5 h-3.5" /> {picked ? 'Incorrect' : 'Unanswered'}
+                        </span>
+                      )}
+                    </div>
+
+                    <h3 className="text-[15px] md:text-base font-bold text-gray-900 leading-relaxed">
+                      {sanitizeQuestionText(q.questionText)}
+                    </h3>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {qOpts.map(opt => {
+                        const isAns = opt.key === correctAns
+                        const isPicked = picked ? opt.key === picked.toUpperCase() : false
+                        let cls = 'border-gray-200 bg-gray-50/70 text-gray-700'
+                        if (isAns) cls = 'border-emerald-400 bg-emerald-50 text-emerald-950 font-semibold'
+                        else if (isPicked) cls = 'border-rose-300 bg-rose-50 text-rose-900'
+                        return (
+                          <div
+                            key={opt.key}
+                            className={`flex items-start gap-2 px-3 py-2 rounded-xl border text-sm ${cls}`}
+                          >
+                            <span className="font-black shrink-0">{opt.key}.</span>
+                            <span className="flex-1">{sanitizeQuestionText(opt.value)}</span>
+                            {isAns && <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />}
+                            {isPicked && !isAns && <XCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />}
+                          </div>
+                        )
+                      })}
+                    </div>
+
+                    {!picked && (
+                      <p className="text-xs font-semibold text-amber-700">
+                        You skipped this question. Correct answer: Option {correctAns}.
+                      </p>
+                    )}
+                    {picked && picked.toUpperCase() !== correctAns && (
+                      <p className="text-xs font-semibold text-rose-700">
+                        Your answer: Option {picked.toUpperCase()} · Correct answer: Option {correctAns}
+                      </p>
+                    )}
+
+                    {q.explanation && (
+                      <div className="bg-slate-50/70 rounded-xl p-4 border border-slate-200 space-y-3">
+                        <div className="text-[11px] font-black text-blue-900 uppercase tracking-wider flex items-center gap-1.5">
+                          <HelpCircle className="w-3.5 h-3.5 text-blue-600" /> Explanation
+                        </div>
+                        <FormattedExplanation
+                          text={q.explanation}
+                          className="text-[13px] text-slate-800 leading-relaxed"
+                        />
+                        <OptionExplanationsTable
+                          key={`review-opts-${q.id}`}
+                          questionId={q.id}
+                          options={qOpts}
+                          correctAnswer={q.correctAnswer}
+                          selectedOption={picked || null}
+                          onGenerated={(exps) => {
+                            setQuestions(prev =>
+                              prev.map(item =>
+                                item.id === q.id
+                                  ? {
+                                      ...item,
+                                      explanationA: exps.A ?? item.explanationA,
+                                      explanationB: exps.B ?? item.explanationB,
+                                      explanationC: exps.C ?? item.explanationC,
+                                      explanationD: exps.D ?? item.explanationD,
+                                      explanationE: exps.E ?? item.explanationE,
+                                    }
+                                  : item
+                              )
+                            )
+                          }}
+                        />
+                        <SimplifyExplanationButton
+                          key={`review-simp-${q.id}`}
+                          questionId={q.id}
+                          initialSimpleExplanation={q.simpleExplanation}
+                        />
+                      </div>
+                    )}
+
+                    {q.concepts && q.concepts.length > 0 && (
+                      <div className="pt-1">
+                        <div className="text-[11px] font-black text-emerald-800 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                          <BookOpen className="w-3.5 h-3.5 text-emerald-600" />
+                          <span>Linked Concepts:</span>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {q.concepts.map(c => (
+                            <button
+                              key={c.id}
+                              type="button"
+                              onClick={() => setActiveConceptSlug(c.slug)}
+                              className="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-100 hover:bg-emerald-200 text-emerald-800 transition-colors cursor-pointer"
+                            >
+                              {c.term}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </main>
+
+        <ConceptDossierModal
+          slug={activeConceptSlug}
+          onClose={() => setActiveConceptSlug(null)}
+          onSelectRelatedTerm={termSlug => setActiveConceptSlug(termSlug)}
+        />
       </div>
     )
   }
@@ -449,22 +748,22 @@ Please break down:
   const handleNext = async () => {
     voiceTutor.stopAudio()
     if (currentIndex < questions.length - 1) {
-      setCurrentIndex(curr => curr + 1)
-      setSelectedOption(null)
-      setIsAnswered(false)
-      setExpanded({})
-      window.scrollTo(0, 0)
+      goToQuestion(currentIndex + 1)
     } else {
-      // Save final score if numeric quizId
+      // Save final score if numeric quizId (computed from answersMap to avoid double-counting)
       const numericQuizId = parseInt(params.quizId as string, 10)
       if (!isNaN(numericQuizId)) {
+        const finalScore = questions.reduce((acc, q, idx) => {
+          const ans = answersMap[String(idx)]
+          return acc + (ans && ans.toUpperCase() === q.correctAnswer.toUpperCase() ? 1 : 0)
+        }, 0)
         try {
           await fetch('/ard/api/attempts', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               quizId: numericQuizId,
-              score: score + (selectedOption === currentQ.correctAnswer.toUpperCase() ? 1 : 0),
+              score: finalScore,
               total: questions.length
             })
           })
@@ -472,7 +771,9 @@ Please break down:
           console.error('Failed to save attempt', e)
         }
       }
+      setReviewFilter('ALL')
       setIsFinished(true)
+      window.scrollTo(0, 0)
     }
   }
 
@@ -511,17 +812,82 @@ Please break down:
           spokenHinglishScript={isAnswered ? (currentQ.voiceExplanation || null) : null}
         />
 
-        {/* Progress bar */}
-        <div className="mb-8">
-          <div className="flex justify-between text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">
-            <span>Question {currentIndex + 1} of {questions.length}</span>
-            <span>{Math.round((currentIndex / questions.length) * 100)}%</span>
+        {/* Progress bar + Attempted Question Navigation */}
+        <div className="mb-6 space-y-3">
+          <div>
+            <div className="flex justify-between text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">
+              <span>Question {currentIndex + 1} of {questions.length}</span>
+              <span>{Math.round((Object.keys(answersMap).length / questions.length) * 100)}% attempted</span>
+            </div>
+            <div className="w-full h-2 bg-gray-200 rounded-full overflow-hidden">
+              <div 
+                className="h-full bg-blue-500 transition-all duration-500 ease-out"
+                style={{ width: `${(Object.keys(answersMap).length / questions.length) * 100}%` }}
+              />
+            </div>
           </div>
-          <div className="w-full h-2 bg-gray-200 rounded-full overflow-hidden">
-            <div 
-              className="h-full bg-blue-500 transition-all duration-500 ease-out"
-              style={{ width: `${((currentIndex) / questions.length) * 100}%` }}
-            />
+
+          <div className="bg-white border border-gray-200 rounded-xl px-3 py-2 shadow-2xs flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+              <button
+                type="button"
+                disabled={currentIndex === 0}
+                onClick={() => goToQuestion(currentIndex - 1)}
+                aria-label="Previous question"
+                className="w-8 h-8 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-35 flex items-center justify-center text-gray-600 shrink-0 cursor-pointer disabled:cursor-not-allowed"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+
+              {getPaginationItems(currentIndex, questions.length).map((entry, i) => {
+                if (entry === 'ellipsis') {
+                  return (
+                    <span
+                      key={`e-${i}`}
+                      className="px-1.5 text-xs font-bold text-gray-400 select-none shrink-0"
+                    >
+                      …
+                    </span>
+                  )
+                }
+                const item = questions[entry]
+                const ans = answersMap[String(entry)]
+                const isCur = entry === currentIndex
+                const canJump = Boolean(ans) || entry <= highestIndex
+                let cls = 'bg-gray-50 text-gray-500 border-gray-200'
+                if (ans) {
+                  cls = ans.toUpperCase() === item.correctAnswer.toUpperCase()
+                    ? 'bg-emerald-500 text-white border-emerald-500 hover:bg-emerald-600'
+                    : 'bg-rose-500 text-white border-rose-500 hover:bg-rose-600'
+                } else if (canJump) {
+                  cls = 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                }
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    disabled={!canJump}
+                    onClick={() => goToQuestion(entry)}
+                    title={ans ? `Review Question ${entry + 1}` : canJump ? `Go to Question ${entry + 1}` : `Answer earlier questions first`}
+                    className={`min-w-8 h-8 px-2 rounded-lg border text-xs font-bold transition-all shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${cls} ${
+                      isCur ? 'ring-2 ring-blue-500 ring-offset-1' : ''
+                    }`}
+                  >
+                    {entry + 1}
+                  </button>
+                )
+              })}
+
+              <button
+                type="button"
+                disabled={currentIndex >= questions.length - 1 || (!isAnswered && currentIndex >= highestIndex)}
+                onClick={() => goToQuestion(currentIndex + 1)}
+                aria-label="Next question"
+                className="w-8 h-8 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-35 flex items-center justify-center text-gray-600 shrink-0 cursor-pointer disabled:cursor-not-allowed"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
           </div>
         </div>
 
@@ -914,22 +1280,47 @@ Please break down:
         </div>
       </div>
 
-      {/* Fixed Bottom Bar for Next Question */}
-      {isAnswered && (
+      {/* Fixed Bottom Bar for Previous / Next Question */}
+      {(isAnswered || currentIndex > 0) && (
         <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 p-4 shadow-[0_-4px_20px_rgba(0,0,0,0.05)] z-20 animate-in slide-in-from-bottom-full duration-300">
-          <div className="max-w-6xl mx-auto flex items-center justify-between">
+          <div className="max-w-6xl mx-auto flex items-center justify-between gap-3">
+            <button
+              type="button"
+              disabled={currentIndex === 0}
+              onClick={() => goToQuestion(currentIndex - 1)}
+              className="flex items-center justify-center gap-1.5 py-3 px-5 bg-white hover:bg-gray-50 disabled:opacity-40 text-gray-700 border border-gray-300 text-sm font-bold rounded-xl transition-colors cursor-pointer disabled:cursor-not-allowed"
+            >
+              <ChevronLeft className="w-4 h-4" />
+              Previous
+            </button>
             <div className="hidden sm:block">
               <span className="text-sm font-bold text-gray-500 uppercase tracking-wider">
-                {selectedOption === currentQ.correctAnswer.toUpperCase() ? '✅ Well done' : '❌ Review the explanation'}
+                {!isAnswered
+                  ? 'Select an answer'
+                  : selectedOption === currentQ.correctAnswer.toUpperCase()
+                  ? '✅ Well done'
+                  : '❌ Review the explanation'}
               </span>
             </div>
-            <button
-              onClick={handleNext}
-              className="w-full sm:w-auto flex items-center justify-center gap-2 py-3 px-8 bg-gray-900 hover:bg-black text-white text-[15px] font-bold rounded-xl transition-all hover:scale-105 active:scale-95 shadow-md"
-            >
-              {currentIndex === questions.length - 1 ? 'Finish Practice' : 'Next Question'}
-              <ArrowRight className="w-4 h-4" />
-            </button>
+            {isAnswered ? (
+              <button
+                onClick={handleNext}
+                className="flex items-center justify-center gap-2 py-3 px-8 bg-gray-900 hover:bg-black text-white text-[15px] font-bold rounded-xl transition-all hover:scale-105 active:scale-95 shadow-md cursor-pointer"
+              >
+                {currentIndex === questions.length - 1 ? 'Finish Practice' : 'Next Question'}
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={currentIndex >= highestIndex}
+                onClick={() => goToQuestion(currentIndex + 1)}
+                className="flex items-center justify-center gap-2 py-3 px-6 bg-gray-100 hover:bg-gray-200 disabled:opacity-40 text-gray-700 text-sm font-bold rounded-xl transition-colors cursor-pointer disabled:cursor-not-allowed"
+              >
+                Back to Q{Math.min(highestIndex + 1, questions.length)}
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            )}
           </div>
         </div>
       )}
