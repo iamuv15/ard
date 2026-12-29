@@ -14,7 +14,14 @@ async function checkIsAdmin(): Promise<boolean> {
     try {
       const secret = process.env.JWT_SECRET || 'fallback-secret-key-change-me'
       const { payload } = await jwtVerify(token, new TextEncoder().encode(secret))
-      if (payload && payload.role === 'ADMIN') return true
+      if (payload && String(payload.role || '').toUpperCase() === 'ADMIN') return true
+      if (payload?.id) {
+        const dbUser = await prisma.user.findUnique({
+          where: { id: Number(payload.id) },
+          select: { role: true },
+        })
+        if (String(dbUser?.role || '').toUpperCase() === 'ADMIN') return true
+      }
     } catch {
       // ignore
     }

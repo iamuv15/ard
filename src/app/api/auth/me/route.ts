@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { jwtVerify } from 'jose'
+import prisma from '@/lib/prisma'
 
 export async function GET() {
   try {
@@ -21,11 +22,22 @@ export async function GET() {
       }
     }
 
-    const isAdmin = Boolean(isAdminSession || user?.role === 'ADMIN')
+    let dbIsAdmin = false
+    if (user?.id) {
+      const dbUser = await prisma.user.findUnique({
+        where: { id: Number(user.id) },
+        select: { role: true },
+      })
+      dbIsAdmin = String(dbUser?.role || '').toUpperCase() === 'ADMIN'
+    }
+
+    const isAdmin = Boolean(
+      isAdminSession || String(user?.role || '').toUpperCase() === 'ADMIN' || dbIsAdmin
+    )
 
     return NextResponse.json({
       isAdmin,
-      user: user ? { id: user.id, email: user.email, name: user.name, role: user.role } : null
+      user: user ? { id: user.id, email: user.email, name: user.name, role: dbIsAdmin ? 'ADMIN' : user.role } : null
     })
   } catch (err) {
     return NextResponse.json({ isAdmin: false, user: null })
