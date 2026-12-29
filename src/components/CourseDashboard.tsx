@@ -569,6 +569,14 @@ export default function CourseDashboard({
   const activeChapter = chapters.find(c => c.id === activeChapterId) || defaultChapter || chapters[0]
 
   const [completedQuizzesList, setCompletedQuizzesList] = useState<number[]>([])
+  const [resumePractice, setResumePractice] = useState<{
+    id: string
+    quizKey: string
+    label: string
+    totalQuestions: number
+    currentIndex: number
+    answeredCount: number
+  } | null>(null)
   
   // Collapsible Accordion State: by default, all topics are collapsed for clean navigation
   const [openTopics, setOpenTopics] = useState<Record<string, boolean>>({})
@@ -700,6 +708,15 @@ export default function CourseDashboard({
       }
     }
     setCompletedQuizzesList(completed)
+  }, [])
+
+  useEffect(() => {
+    fetch('/api/practice/session')
+      .then(r => r.json())
+      .then(data => {
+        if (data?.session) setResumePractice(data.session)
+      })
+      .catch(() => {})
   }, [])
 
   // Calculate course stats
@@ -935,6 +952,49 @@ export default function CourseDashboard({
         {/* Scrollable Stage */}
         <div className="flex-1 overflow-y-auto px-6 lg:px-10 py-8">
           <div className="max-w-5xl mx-auto space-y-6">
+
+            {/* ─── Continue Where You Left Off (Full Syllabus Practice Resume) ─── */}
+            {resumePractice && (
+              <div className="bg-indigo-50 border border-indigo-200 rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                    <Play className="w-4 h-4 fill-white" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-black uppercase tracking-wider text-indigo-600">
+                      Continue Where You Left Off
+                    </div>
+                    <div className="text-sm font-bold text-slate-900 truncate">
+                      {resumePractice.label}{' '}
+                      <span className="text-slate-500 font-semibold">
+                        · Q{resumePractice.currentIndex + 1} of {resumePractice.totalQuestions} ({resumePractice.answeredCount} answered)
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Link
+                    href={`/quiz/${resumePractice.quizKey}/practice?resume=true`}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs"
+                  >
+                    <Play className="w-3.5 h-3.5 fill-white" /> Resume
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const id = resumePractice.id
+                      setResumePractice(null)
+                      fetch(`/api/practice/session?id=${encodeURIComponent(id)}`, {
+                        method: 'DELETE',
+                      }).catch(() => {})
+                    }}
+                    className="px-3 py-2 rounded-xl border border-indigo-200 bg-white hover:bg-indigo-100/60 text-xs font-bold text-indigo-700"
+                  >
+                    Discard
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* ─── Chapter Showcase Header Banner ─── */}
             <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 rounded-3xl p-6 lg:p-8 text-white shadow-sm border border-slate-700/50 relative overflow-hidden">

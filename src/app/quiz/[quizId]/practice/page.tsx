@@ -59,6 +59,8 @@ function QuizPageContent() {
   const [geminiToast, setGeminiToast] = useState(false)
   const [lastHidden, setLastHidden] = useState<{ question: Question; index: number } | null>(null)
   const [sessionTitle, setSessionTitle] = useState<string | null>(null)
+  const [practiceSessionId, setPracticeSessionId] = useState<string | null>(null)
+  const [answersMap, setAnswersMap] = useState<Record<string, string>>({})
   const router = useRouter()
   const params = useParams()
   const searchParams = useSearchParams()
@@ -160,6 +162,40 @@ Please break down:
     const quizId = params.quizId as string
     if (!quizId) return
 
+    const isResume = searchParams.get('resume') === 'true'
+    if (isResume) {
+      fetch(`/api/practice/session?quizId=${encodeURIComponent(quizId)}&includeQuestions=true`)
+        .then(res => res.json())
+        .then(data => {
+          const s = data?.session
+          const qs: Question[] = Array.isArray(data?.questions) ? data.questions : []
+          if (s && qs.length > 0) {
+            const restoredAnswers: Record<string, string> = s.answers || {}
+            const restoredIdx = Math.min(Math.max(0, Number(s.currentIndex) || 0), qs.length - 1)
+            const restoredScore = qs.reduce((acc, item, i) => {
+              const a = restoredAnswers[String(i)]
+              return acc + (a && a.toUpperCase() === item.correctAnswer.toUpperCase() ? 1 : 0)
+            }, 0)
+            setPracticeSessionId(s.id)
+            setSessionTitle(s.label || null)
+            setQuestions(qs)
+            setAnswersMap(restoredAnswers)
+            setCurrentIndex(restoredIdx)
+            setScore(restoredScore)
+            const curAns = restoredAnswers[String(restoredIdx)]
+            if (curAns) {
+              setSelectedOption(curAns)
+              setIsAnswered(true)
+            }
+            setLoading(false)
+            return
+          }
+          setLoading(false)
+        })
+        .catch(() => setLoading(false))
+      return
+    }
+
     const isChapterMode = quizId.startsWith('chapter-')
     const cId = isChapterMode ? quizId.replace('chapter-', '') : null
     const customKey = searchParams.get('customKey')
@@ -242,6 +278,52 @@ Please break down:
       .catch(() => setLoading(false))
   }, [params.quizId, searchParams])
 
+  // Auto-save practice session progress (for "Continue Where You Left Off" on Full Syllabus)
+  useEffect(() => {
+    if (loading || questions.length === 0) return
+    const quizId = params.quizId as string
+    if (!quizId) return
+
+    const timer = setTimeout(() => {
+      if (practiceSessionId) {
+        fetch('/api/practice/session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: practiceSessionId,
+            currentIndex,
+            answersJson: answersMap,
+            isCompleted: isFinished,
+          }),
+        }).catch(() => {})
+      } else if (Object.keys(answersMap).length > 0 && !isFinished) {
+        const numericChapterId = quizId.startsWith('chapter-')
+          ? parseInt(quizId.replace('chapter-', ''), 10) || 0
+          : 0
+        const derivedLabel =
+          sessionTitle || questions[0]?.topic || `Quiz #${quizId}`
+        fetch('/api/practice/session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            quizKey: quizId,
+            chapterId: numericChapterId,
+            label: derivedLabel,
+            questionIds: questions.map(q => q.id),
+            currentIndex,
+            answersJson: answersMap,
+          }),
+        })
+          .then(r => r.json())
+          .then(data => {
+            if (data?.session?.id) setPracticeSessionId(data.session.id)
+          })
+          .catch(() => {})
+      }
+    }, 350)
+    return () => clearTimeout(timer)
+  }, [loading, questions, practiceSessionId, currentIndex, answersMap, isFinished, params.quizId, sessionTitle])
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
@@ -312,6 +394,8 @@ Please break down:
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ questionId: currentQ.id, isCorrect, sourceType })
     }).catch(() => {})
+
+    setAnswersMap(prev => ({ ...prev, [String(currentIndex)]: key }))
 
     if (isCorrect) {
       setScore(s => s + 1)
