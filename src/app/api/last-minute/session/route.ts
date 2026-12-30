@@ -53,9 +53,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Missing required session fields' }, { status: 400 })
     }
 
-    // Mark any prior unfinished sessions completed so the latest one is cleanly active
+    // Mark any prior unfinished Last Minute sessions completed (never touch FULL_SYLLABUS)
     await prisma.userPracticeSession.updateMany({
-      where: { userId: user.id, isCompleted: false },
+      where: { userId: user.id, isCompleted: false, tier: { not: 'FULL_SYLLABUS' } },
       data: { isCompleted: true },
     })
 
@@ -97,7 +97,7 @@ export async function DELETE(request: Request) {
       await prisma.userPracticeSession.deleteMany({ where: { id, userId: user.id } })
     } else {
       await prisma.userPracticeSession.updateMany({
-        where: { userId: user.id, isCompleted: false },
+        where: { userId: user.id, isCompleted: false, tier: { not: 'FULL_SYLLABUS' } },
         data: { isCompleted: true },
       })
     }
@@ -120,9 +120,11 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url)
     const id = searchParams.get('id')
     const session = id
-      ? await prisma.userPracticeSession.findFirst({ where: { id, userId: user.id } })
+      ? await prisma.userPracticeSession.findFirst({
+          where: { id, userId: user.id, tier: { not: 'FULL_SYLLABUS' } },
+        })
       : await prisma.userPracticeSession.findFirst({
-          where: { userId: user.id, isCompleted: false },
+          where: { userId: user.id, isCompleted: false, tier: { not: 'FULL_SYLLABUS' } },
           orderBy: { updatedAt: 'desc' },
         })
 

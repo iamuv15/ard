@@ -5,6 +5,7 @@ import Link from 'next/link'
 import {
   AlertTriangle,
   ArrowLeft,
+  Bookmark,
   BookOpen,
   CheckCircle2,
   ChevronDown,
@@ -29,6 +30,10 @@ import { FormattedQuestion } from '@/components/FormattedQuestion'
 import { FormattedExplanation } from '@/components/FormattedExplanation'
 import { QuestionExplainerPanel, type ConceptTag } from '@/components/QuestionExplainerPanel'
 import { ConceptDossierModal } from '@/components/concepts/ConceptDossierModal'
+import { ReportQuestionButton } from '@/components/ReportQuestionButton'
+import { AdminHideQuestionButton } from '@/components/admin/AdminHideQuestionButton'
+import { AdminDeleteQuestionButton } from '@/components/admin/AdminDeleteQuestionButton'
+import { HideUndoToast } from '@/components/admin/HideUndoToast'
 import { parseQuestionLayout } from '@/lib/questionLayout'
 import { sanitizeQuestionText } from '@/lib/sanitizeQuestion'
 
@@ -234,6 +239,13 @@ export default function LastMinuteClient() {
   const [passageCollapsed, setPassageCollapsed] = useState(false)
   const [jumpInput, setJumpInput] = useState('')
   const [activeConceptSlug, setActiveConceptSlug] = useState<string | null>(null)
+  const [bookmarks, setBookmarks] = useState<Record<number, string>>({})
+  const [bookmarkDropdownOpen, setBookmarkDropdownOpen] = useState<number | null>(null)
+  const [lastHidden, setLastHidden] = useState<{
+    question: PriorityQuestion
+    index: number
+    answer?: string
+  } | null>(null)
   const [reviewFilter, setReviewFilter] = useState<'ALL' | 'INCORRECT' | 'CORRECT' | 'UNATTEMPTED'>('ALL')
 
   // Active quiz/practice session
@@ -270,6 +282,12 @@ export default function LastMinuteClient() {
     refreshOverview().finally(() => {
       if (active) setLoadingChapters(false)
     })
+    fetch('/api/bookmarks')
+      .then(r => r.json())
+      .then(data => {
+        if (active && data?.bookmarksRecord) setBookmarks(data.bookmarksRecord)
+      })
+      .catch(() => {})
     return () => {
       active = false
     }
@@ -721,7 +739,146 @@ export default function LastMinuteClient() {
       ...(q.optionE ? [{ k: 'E', v: q.optionE }] : []),
     ]
 
-    const explainerPanel = showInstant ? (
+    async function handleBookmarkAction(
+    qId: number,
+    level: 'IMPORTANT' | 'MOST_IMPORTANT' | 'REMOVE'
+  ) {
+    setBookmarkDropdownOpen(null)
+    const newLevel = level === 'REMOVE' ? null : level
+    setBookmarks(prev => {
+      const next = { ...prev }
+      if (newLevel) next[qId] = newLevel
+      else delete next[qId]
+      return next
+    })
+    try {
+      await fetch('/api/bookmarks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          questionId: qId,
+          importanceLevel: newLevel,
+          action: level === 'REMOVE' ? 'remove' : undefined,
+        }),
+      })
+    } catch (err) {
+      console.error('Failed to update bookmark', err)
+    }
+  }
+
+  function removeQuestionFromSession(targetId: number, allowUndo: boolean) {
+    setSession(prev => {
+      if (!prev) return prev
+      const idx = prev.questions.findIndex(item => item.id === targetId)
+      if (idx === -1) return prev
+      if (allowUndo) {
+        setLastHidden({
+          question: prev.questions[idx],
+          index: idx,
+          answer: prev.answers[idx],
+        })
+      }
+      const nextQs = prev.questions.filter(item => item.id !== targetId)
+      const nextAnswers: Record<number, string> = {}
+      for (const [k, v] of Object.entries(prev.answers)) {
+        const n = Number(k)
+        if (n < idx) nextAnswers[n] = v
+        else if (n > idx) nextAnswers[n - 1] = v
+      }
+      if (nextQs.length === 0) {
+        return { ...prev, questions: [], answers: {}, submitted: true }
+      }
+      return {
+        ...prev,
+        questions: nextQs,
+        answers: nextAnswers,
+        currentIndex: Math.min(prev.currentIndex, nextQs.length - 1),
+      }
+    })
+  }
+
+  const isBookmarked = Boolean(bookmarks[q.id])
+  const bookmarkLevel = bookmarks[q.id]
+  const questionActionsBar = (
+    <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
+      {/* Bookmark / Save Dropdown */}
+      <div className="relative">
+        <button
+          type="button"
+          onClick={() =>
+            setBookmarkDropdownOpen(bookmarkDropdownOpen === q.id ? null : q.id)
+          }
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+            isBookmarked
+              ? bookmarkLevel === 'MOST_IMPORTANT'
+                ? 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
+                : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+              : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+          }`}
+        >
+          <Bookmark
+            className={`w-3.5 h-3.5 ${
+              isBookmarked
+                ? bookmarkLevel === 'MOST_IMPORTANT'
+                  ? 'fill-rose-500 text-rose-500'
+                  : 'fill-amber-500 text-amber-500'
+                : 'text-slate-400'
+            }`}
+          />
+          <span>
+            {isBookmarked
+              ? bookmarkLevel === 'MOST_IMPORTANT'
+                ? 'Highly Probable 🔥'
+                : 'Saved'
+              : 'Save'}
+          </span>
+        </button>
+
+        {bookmarkDropdownOpen === q.id && (
+          <div className="absolute left-0 top-full mt-1.5 w-48 bg-white rounded-xl shadow-lg border border-slate-200 py-1.5 z-30">
+            <button
+              type="button"
+              onClick={() => handleBookmarkAction(q.id, 'IMPORTANT')}
+              className="w-full text-left px-3 py-2 text-xs font-bold text-amber-800 hover:bg-amber-50"
+            >
+              ⭐ Mark Important
+            </button>
+            <button
+              type="button"
+              onClick={() => handleBookmarkAction(q.id, 'MOST_IMPORTANT')}
+              className="w-full text-left px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50"
+            >
+              🔥 Highly Probable
+            </button>
+            {isBookmarked && (
+              <button
+                type="button"
+                onClick={() => handleBookmarkAction(q.id, 'REMOVE')}
+                className="w-full text-left px-3 py-2 text-xs font-semibold text-slate-500 hover:bg-slate-50 border-t border-slate-100 mt-1"
+              >
+                Remove Bookmark
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      <ReportQuestionButton key={`rep-${q.id}`} questionId={q.id} />
+      <AdminHideQuestionButton
+        key={`hide-${q.id}`}
+        questionId={q.id}
+        onHidden={hiddenId => removeQuestionFromSession(hiddenId, true)}
+      />
+      <AdminDeleteQuestionButton
+        key={`del-${q.id}`}
+        questionId={q.id}
+        questionSnippet={q.questionText}
+        onDeleted={deletedId => removeQuestionFromSession(deletedId, false)}
+      />
+    </div>
+  )
+
+  const explainerPanel = showInstant ? (
       <QuestionExplainerPanel
         questionId={q.id}
         correctAnswer={q.correctAnswer}
@@ -985,6 +1142,8 @@ export default function LastMinuteClient() {
                     </p>
                   )}
 
+                  {questionActionsBar}
+
                   <div className="space-y-2.5">
                     {opts.map(opt => {
                       const isPicked = picked === opt.k
@@ -1051,6 +1210,8 @@ export default function LastMinuteClient() {
                     showMatchSummary={showInstant}
                   />
                 </div>
+
+                {questionActionsBar}
 
                 <div className="space-y-2.5">
                   {opts.map(opt => {
@@ -1144,6 +1305,28 @@ export default function LastMinuteClient() {
             onClose={() => setActiveConceptSlug(null)}
           />
         )}
+        <HideUndoToast
+          questionId={lastHidden?.question.id ?? null}
+          onUndo={() => {
+            if (!lastHidden) return
+            const { question, index, answer } = lastHidden
+            setSession(prev => {
+              if (!prev) return prev
+              if (prev.questions.some(item => item.id === question.id)) return prev
+              const nextQs = [...prev.questions]
+              nextQs.splice(Math.min(index, nextQs.length), 0, question)
+              const nextAnswers: Record<number, string> = {}
+              for (const [k, v] of Object.entries(prev.answers)) {
+                const n = Number(k)
+                nextAnswers[n >= index ? n + 1 : n] = v
+              }
+              if (answer !== undefined) nextAnswers[index] = answer
+              return { ...prev, questions: nextQs, answers: nextAnswers, currentIndex: index }
+            })
+            setLastHidden(null)
+          }}
+          onDismiss={() => setLastHidden(null)}
+        />
       </div>
     )
   }

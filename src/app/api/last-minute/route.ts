@@ -67,7 +67,7 @@ export async function GET() {
       }),
       user
         ? prisma.userPracticeSession.findFirst({
-            where: { userId: user.id, isCompleted: false },
+            where: { userId: user.id, isCompleted: false, tier: { not: 'FULL_SYLLABUS' } },
             orderBy: { updatedAt: 'desc' },
             select: {
               id: true,
