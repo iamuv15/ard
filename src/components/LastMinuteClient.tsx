@@ -1495,6 +1495,14 @@ export default function LastMinuteClient() {
               <span className="hidden sm:inline font-semibold text-rose-500">· Feb 1</span>
             </span>
             <Link
+              href="/notes"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-1.5 rounded-lg transition-colors"
+              title="Open interconnected Obsidian-style study notes"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-emerald-600" />
+              <span className="hidden sm:inline">Notes</span>
+            </Link>
+            <Link
               href="/?view=syllabus"
               className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 px-3 py-1.5 rounded-lg transition-colors"
               title="Switch to classic chapter & quiz view"

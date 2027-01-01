@@ -204,7 +204,7 @@ export async function proxy(request: NextRequest) {
   }
 
   // Protected student routes for standalone mode
-  const protectedPaths = ['/quiz', '/redemption', '/chapter', '/bookmarks', '/daily-quiz'];
+  const protectedPaths = ['/quiz', '/redemption', '/chapter', '/bookmarks', '/daily-quiz', '/notes'];
   const isProtectedPath = protectedPaths.some((p) => pathname.startsWith(p));
 
   if (isProtectedPath) {

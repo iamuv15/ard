@@ -5,6 +5,9 @@ const BASE_PATH = `/${APP_SLUG}`;
 
 const nextConfig: NextConfig = {
   basePath: BASE_PATH,
+  outputFileTracingIncludes: {
+    '/notes/[[...slug]]': ['./notes-site/**/*'],
+  },
   experimental: {
     serverActions: {
       allowedOrigins: [

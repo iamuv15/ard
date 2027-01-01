@@ -913,6 +913,14 @@ export default function CourseDashboard({
               <span className="hidden xl:inline">Search</span>
             </button>
             <Link
+              href="/notes"
+              className="flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 rounded-lg hover:bg-emerald-100 transition-colors whitespace-nowrap shrink-0"
+              title="Open interconnected Obsidian-style study notes"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Notes</span>
+            </Link>
+            <Link
               href="/last-minute"
               className="flex items-center gap-1.5 text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-1.5 rounded-lg hover:bg-rose-100 transition-colors whitespace-nowrap shrink-0"
               title="PYQ-backed Last Minute Practice (Must Do, High Yield, Optional)"
