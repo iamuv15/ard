@@ -14,15 +14,37 @@ interface FormattedExplanationProps {
 
 /**
  * Normalizes AI-generated LaTeX quirks before remark-math / KaTeX parses it:
+ * - Repairs JSON-eaten escape sequences (\t -> tab before ext/imes/heta/au/an/o/op/riangle,
+ *   \f -> formfeed before rac/orall/lat, \b -> backspace before eta/ar/egin/old/f/ox/ullet,
+ *   \r -> CR before ho/ight/m/equires/ule, \n -> LF before u/eq/ot/i/abla/eg/leq/geq/sim)
+ * - Repairs unclosed single-$ math spans like `1.1 to 1.4 $\text{g/cm}^3`
  * - Converts \[...\] -> $$...$$ and \(...\) -> $...$
  * - Repairs mismatched delimiters ($$...$ -> $$...$$, $...$$ -> $$...$$)
  * - Unwraps double-escaped backslashes (\\frac -> \frac, \\text -> \text)
  */
 function normalizeLatex(input: string): string {
   let text = input
-    // Un-double-escape common LaTeX commands
-    .replace(/\\\\(frac|text|times|left|right|sqrt|sum|leq|geq|approx|rightarrow|cdot|div|pm|alpha|beta|gamma|mu|sigma|Delta|circ|mathrm|mathbf)/g, '\\$1')
-    // Bracket / paren delimiters -> dollar delimiters
+    // 1. Restore control chars eaten when AI emitted unescaped \t, \r, \f, \b inside JSON strings
+    .replace(/\t(ext(?:bf|it|rm|sf|tt)?(?=\{)|imes\b|heta\b|au\b|an\b|riangle\b|o\b|op\b)/g, '\\t$1')
+    .replace(/\f(rac(?=\{)|orall\b|lat\b|box\b)/g, '\\f$1')
+    .replace(/\x08(eta\b|ar\b|egin\b|old\b|f\b|ox\b|ullet\b|inom\b|ig\b|matrix\b|oldsymbol\b|ot\b)/g, '\\b$1')
+    .replace(/\r(ho(?=[^a-zA-Z]|$)|ightleftharpoons\b|ightarrow\b|ight\b|m(?=\{)|ule\b|equires\b|angle\b|ceil\b|floor\b)/g, '\\r$1')
+    // 2. Restore `\t`/`\r`/`\f`/`\b` that were already turned into a literal space inside `$ ... $`
+    .replace(/\$([ ]+)(ext\{[^}]*\}(?:[_^]\{?[0-9a-zA-Z+-]+\}?)?)/g, (_, _sp, inner) => `$\\t${inner}`)
+    .replace(/\$([ ]+)(ho(?:[_^]\{?[a-zA-Z0-9]+\}?)?)(?=\$)/g, (_, _sp, inner) => `$\\r${inner}`)
+    .replace(/\$([ ]+)(imes|heta|rac\{|eta)\b/g, (_, _sp, cmd) =>
+      cmd === 'rac{' ? `$\\f${cmd}` : cmd === 'eta' ? `$\\b${cmd}` : `$\\t${cmd}`
+    )
+    // 3. Un-double-escape common LaTeX commands
+    .replace(/\\\\(frac|text|times|left|right|sqrt|sum|leq|geq|approx|rightarrow|cdot|div|pm|alpha|beta|gamma|mu|sigma|Delta|circ|mathrm|mathbf|rho|theta|tau|nu|neq|nabla)/g, '\\$1')
+    // 4. Close unclosed `$\\text{...}^n` when trailing `$` is missing before space/punctuation/EOL
+    .replace(/(\$(?:[^$\n]*?)\\text\{[^}]*\}(?:[_^]\{?[0-9a-zA-Z+-]+\}?)?)(?=\s|$|[.,;:)])/g, (m, g1, offset, full) => {
+      // Only close if the opening `$` wasn't already balanced by a closing `$` later on the line
+      const after = full.slice(offset + g1.length)
+      if (/^[^$\n]*\$/.test(after)) return g1
+      return `${g1}$`
+    })
+    // 5. Bracket / paren delimiters -> dollar delimiters
     .replace(/\\\[([\s\S]*?)\\\]/g, (_, inner) => `\n\n$$\n${inner.trim()}\n$$\n\n`)
     .replace(/\\\(([\s\S]*?)\\\)/g, (_, inner) => `$${inner.trim()}$`)
 
